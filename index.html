@@ -364,7 +364,73 @@
       }
     });
 
-    // == JS-NEXT ==
+    /* ========== 存档与离线结算 ========== */
+    function save() {
+      state.lastSeen = Date.now();
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    }
+    function load() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return false;
+        Object.assign(state, JSON.parse(raw));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    function settleOffline() {
+      const awayMs = Math.min(Date.now() - state.lastSeen, 8 * 3600 * 1000);
+      if (awayMs < 30000) return false;
+      const awayMin = awayMs / 60000;
+      state.fish += awayMin * 0.35;
+      state.fed = clamp(state.fed - awayMin * 0.2);
+      state.mood = clamp(state.mood - awayMin * 0.15);
+      say(`你离开了 ${fmtDur(awayMs)}。这段时间，${state.name}一直趴在窗边等你。`);
+      setCatState("miss", 3000);
+      return true;
+    }
+
+    /* ========== 标签页切走 / 回来 ========== */
+    const TITLE = "云养猫 · 标签页里住着一只猫";
+    let hiddenAt = 0;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        document.title = "喵…（在等你）";
+      } else {
+        document.title = TITLE;
+        const awayMs = Date.now() - hiddenAt;
+        if (hiddenAt && awayMs > 15000) {
+          state.mood = clamp(state.mood - Math.min((awayMs / 60000) * 0.2, 10));
+          setCatState("miss", 2500);
+          floatEmoji("🥺");
+          say(`欢迎回来！你走了 ${fmtDur(awayMs)}，${state.name}想你了。`);
+          render(); save();
+        }
+      }
+    });
+
+    /* ========== 时间推进 ========== */
+    function tick() {
+      state.fed = clamp(state.fed - 0.8);
+      state.mood = clamp(state.mood - (state.fed <= 25 ? 1.2 : 0.5));
+      if (!document.hidden) {
+        state.fish += 0.35;
+        state.love += 0.2;
+      }
+      if (state.fed <= 25 && Math.random() < 0.3) say(pick(HUNGRY));
+      else if (state.mood <= 25 && Math.random() < 0.25) say(pick(LONELY));
+      render(); save();
+    }
+    setInterval(tick, TICK_MS);
+
+    /* ========== 启动 ========== */
+    const isReturning = load();
+    const hadOffline = settleOffline();
+    render();
+    if (!isReturning) say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
+    else if (!hadOffline) say(`欢迎回来，${state.name}抬头看了你一眼。`);
   </script>
 </body>
 </html>
