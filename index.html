@@ -105,6 +105,46 @@
   .log li time { flex: none; color: #c3b29c; font-variant-numeric: tabular-nums; }
   footer.tiny { text-align: center; font-size: 12px; color: #bfae99; }
   footer.tiny a { color: #bfae99; cursor: pointer; text-decoration: underline; }
+
+  /* 猫 */
+  .cat-wrap { position: relative; width: 250px; margin-bottom: 24px; z-index: 2; }
+  svg.cat { width: 100%; display: block; overflow: visible; }
+  svg.cat .fur { fill: var(--fur); }
+  svg.cat .belly { fill: var(--fur-belly); }
+  svg.cat .pink { fill: var(--pink); }
+  svg.cat .dark { fill: #3a2e28; }
+  svg.cat .line { fill: none; stroke: #3a2e28; stroke-width: 4; stroke-linecap: round; }
+  svg.cat .whisker { fill: none; stroke: #e0cbae; stroke-width: 3; stroke-linecap: round; }
+  svg.cat .tail { fill: none; stroke: var(--fur); stroke-width: 18; stroke-linecap: round; }
+
+  .cat-body-group, #tail, #cat-head { transform-box: view-box; }
+  .cat-body-group { transform-origin: 110px 196px; animation: breathe 3.2s ease-in-out infinite; }
+  #tail { transform-origin: 150px 168px; animation: tail-sway 3s ease-in-out infinite alternate; }
+  #cat-head { transform-origin: 110px 130px; animation: head-sway 4.5s ease-in-out infinite alternate; }
+
+  /* 表情切换 */
+  .eyes-happy, .blush, .fish-prop { display: none; }
+  svg.cat.happy .eyes-normal { display: none; }
+  svg.cat.happy .eyes-happy, svg.cat.happy .blush { display: block; }
+  svg.cat.eating #cat-head { animation: chew 0.55s ease-in-out infinite; }
+  svg.cat.eating .fish-prop { display: block; }
+  svg.cat.miss #cat-head { transform: rotate(-6deg); }
+  svg.cat.angry #tail { animation-duration: 0.8s; }
+
+  .floaty {
+    position: absolute; font-size: 24px; pointer-events: none; z-index: 4;
+    animation: float-up 1.4s ease-out forwards;
+  }
+
+  @keyframes breathe { from { transform: scaleY(1); } to { transform: scaleY(1.025); } }
+  @keyframes tail-sway { from { transform: rotate(-8deg); } to { transform: rotate(10deg); } }
+  @keyframes head-sway { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+  @keyframes chew { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+  @keyframes float-up {
+    0% { opacity: 0; transform: translateY(0) scale(0.6); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-90px) scale(1.2) rotate(12deg); }
+  }
 </style>
 </head>
 <body>
@@ -135,7 +175,43 @@
       <div class="window"></div>
       <div class="floor"></div>
       <div class="bubble" id="bubble">喵呜……你来啦。</div>
-      <div class="cat-wrap" id="cat-wrap"></div>
+      <div class="cat-wrap" id="cat-wrap">
+        <svg class="cat" id="cat" viewBox="0 0 220 210">
+          <g class="cat-body-group">
+            <path class="tail" id="tail" d="M150 168 C 190 168, 198 116, 168 102" />
+            <ellipse class="fur" cx="110" cy="152" rx="62" ry="48" />
+            <ellipse class="belly" cx="110" cy="168" rx="36" ry="28" />
+            <ellipse class="fur" cx="82" cy="192" rx="19" ry="12" />
+            <ellipse class="fur" cx="138" cy="192" rx="19" ry="12" />
+          </g>
+          <g id="cat-head">
+            <polygon class="fur" points="62,62 72,18 104,50" />
+            <polygon class="fur" points="158,62 148,18 116,50" />
+            <polygon class="pink" points="70,56 77,30 94,48" />
+            <polygon class="pink" points="150,56 143,30 126,48" />
+            <ellipse class="fur" cx="110" cy="92" rx="55" ry="48" />
+            <g class="eyes-normal">
+              <ellipse class="dark" cx="88" cy="92" rx="9" ry="12" />
+              <ellipse class="dark" cx="132" cy="92" rx="9" ry="12" />
+              <circle cx="91" cy="88" r="3" fill="#fff" />
+              <circle cx="135" cy="88" r="3" fill="#fff" />
+            </g>
+            <g class="eyes-happy line">
+              <path d="M78 94 q10 -13 20 0" />
+              <path d="M122 94 q10 -13 20 0" />
+            </g>
+            <ellipse class="blush pink" cx="70" cy="112" rx="11" ry="7" opacity="0.55" />
+            <ellipse class="blush pink" cx="150" cy="112" rx="11" ry="7" opacity="0.55" />
+            <polygon class="pink" points="105,102 115,102 110,109" />
+            <path class="line" d="M96 112 q7 7 14 0 M110 112 q7 7 14 0" />
+            <g class="whisker">
+              <path d="M28 102 L66 106 M28 116 L66 114" />
+              <path d="M154 106 L192 102 M154 114 L192 116" />
+            </g>
+            <text class="fish-prop" x="150" y="130" font-size="26">🐟</text>
+          </g>
+        </svg>
+      </div>
     </section>
 
     <section class="actions">
