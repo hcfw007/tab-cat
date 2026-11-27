@@ -26,6 +26,7 @@ const state = {
   lastSeen: Date.now(),
   name: "橘座",
   ballX: 200,
+  muted: false,
   stats: { pet: 0, feed: 0, play: 0 },
   toys: [],
   ach: [],
@@ -113,6 +114,112 @@ function setCatState(cls, durationMs) {
   if (cls && durationMs) catTimer = setTimeout(() => cat.classList.remove(cls), durationMs);
 }
 
+/* ========== 声音合成（Web Audio，零资源文件） ========== */
+let audioCtx = null;
+function ac() {
+  if (state.muted) return null;
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    audioCtx = new Ctx();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+function tone({ type = "sine", from = 440, to = 440, dur = 0.2, vol = 0.15, curve = "exp" }) {
+  const ctx = ac();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(Math.max(1, from), t);
+  if (curve === "exp") osc.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + dur);
+  else osc.frequency.linearRampToValueAtTime(Math.max(1, to), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+function noiseBurst({ dur = 0.12, freq = 1200, q = 1.2, vol = 0.2 }) {
+  const ctx = ac();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = freq;
+  filter.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.value = vol;
+  src.connect(filter).connect(g).connect(ctx.destination);
+  src.start(t);
+}
+function sMeow() {
+  tone({ type: "sawtooth", from: 620, to: 320, dur: 0.32, vol: 0.07 });
+  tone({ type: "sine", from: 900, to: 500, dur: 0.28, vol: 0.05 });
+}
+function sPurr() {
+  const ctx = ac();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * 1.2);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    last = (last + (Math.random() * 2 - 1) * 0.04) * 0.98;
+    data[i] = last * 3;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 180;
+  const g = ctx.createGain();
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  lfo.frequency.value = 24;
+  lfoGain.gain.value = 0.06;
+  lfo.connect(lfoGain).connect(g.gain);
+  g.gain.value = 0.12;
+  src.connect(lp).connect(g).connect(ctx.destination);
+  src.start(t);
+  lfo.start(t);
+  lfo.stop(t + 1.2);
+}
+function sCrunch() {
+  noiseBurst({ dur: 0.1, freq: 900, q: 1.5, vol: 0.16 });
+  setTimeout(() => noiseBurst({ dur: 0.09, freq: 700, q: 1.5, vol: 0.13 }), 140);
+  setTimeout(() => noiseBurst({ dur: 0.08, freq: 500, q: 1.5, vol: 0.1 }), 280);
+}
+function sChime() {
+  tone({ type: "sine", from: 660, to: 660, dur: 0.18, vol: 0.11, curve: "lin" });
+  setTimeout(() => tone({ type: "sine", from: 880, to: 880, dur: 0.22, vol: 0.11, curve: "lin" }), 130);
+  setTimeout(() => tone({ type: "sine", from: 1170, to: 1170, dur: 0.3, vol: 0.09, curve: "lin" }), 260);
+}
+const SOUNDS = { meow: sMeow, purr: sPurr, crunch: sCrunch, chime: sChime };
+function playSound(name) {
+  const fn = SOUNDS[name];
+  if (fn) fn();
+}
+function renderMute() {
+  $("btn-mute").textContent = state.muted ? "🔇" : "🔊";
+}
+$("btn-mute").addEventListener("click", () => {
+  state.muted = !state.muted;
+  renderMute();
+  if (!state.muted) playSound("purr");
+  save();
+});
+
 /* ========== 渲染 ========== */
 const LEVELS = [
   [0, "Lv.1 初来乍到"], [30, "Lv.2 有点熟了"], [80, "Lv.3 橘猫室友"],
@@ -160,6 +267,7 @@ function pet() {
   clearTimeout(comboTimer);
   comboTimer = setTimeout(() => { comboCount = 0; }, 1600);
   setCatState("petted", 700);
+  playSound("purr");
   floatEmoji("❤️");
   if (comboCount >= 3) {
     state.love += 2;
@@ -181,6 +289,7 @@ $("btn-feed").addEventListener("click", () => {
   state.mood = clamp(state.mood + 5);
   state.love += 1;
   setCatState("eating", 2200);
+  playSound("crunch");
   floatEmoji("🐟");
   say(pick(EAT));
   setTimeout(() => {
@@ -197,6 +306,7 @@ $("btn-play").addEventListener("click", () => {
   state.love += 2;
   state.stats.play += 1;
   setCatState("happy", 1800);
+  playSound("meow");
   floatEmoji("✨");
   say(pick(PLAY));
   render(); save();
@@ -392,6 +502,7 @@ function chaseBall() {
 $("ball").addEventListener("click", () => {
   if (!actOK("ball", 400)) return;
   rollBall();
+  playSound("meow");
   say(fillLine(pick(ROLL_LINES), 0));
   if (!$("cat").classList.contains("eating")) setCatState("happy", 1200);
   chaseBall();
@@ -605,6 +716,7 @@ const isReturning = load();
 clampBall();
 const hadOffline = settleOffline();
 render();
+renderMute();
 $("cat-wrap").style.transform = spotTransform("floor");
 if (!isReturning) say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
 else if (!hadOffline) say(fillLine(pick(HELLO_LINES), 0));
@@ -613,6 +725,7 @@ else if (!hadOffline) say(fillLine(pick(HELLO_LINES), 0));
 const COMBO = ["呼噜声震天响！", "再摸就要掉毛了啦。", "你是不是对谁都这样？……但我喜欢。"];
 var lastLevel = "";
 function celebrate(lv) {
+  playSound("chime");
   say(`🎉 升级啦！现在是「${lv}」。`);
   floatEmoji("🎉");
   setCatState("happy", 2400);
