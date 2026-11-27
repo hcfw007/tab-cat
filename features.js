@@ -190,6 +190,8 @@ const ACHS = [
   { id: "hug10", name: "抱抱狂魔", desc: "抱抱 10 次" },
   { id: "konami", name: "彩蛋猎人", desc: "发现神秘代码" },
   { id: "visits10", name: "邻里之光", desc: "猫友来访 10 次" },
+  { id: "streak3", name: "念念不忘", desc: "连续陪伴 3 天" },
+  { id: "streak7", name: "一周常客", desc: "连续陪伴 7 天" },
   { id: "maxlove", name: "形影不离", desc: "达到 Lv.5" }
 ];
 function renderAch() {
@@ -213,6 +215,8 @@ function checkAch() {
     hug10: state.stats.hug >= 10,
     konami: state.flags.konami === true,
     visits10: (state.flags.visits || 0) >= 10,
+    streak3: state.streak >= 3,
+    streak7: state.streak >= 7,
     maxlove: levelName() === "Lv.5 形影不离"
   };
   let changed = false;

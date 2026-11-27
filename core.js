@@ -34,6 +34,8 @@ const state = {
   diary: [],
   staySec: 0,
   joinAt: Date.now(),
+  streak: 0,
+  lastMeetDay: "",
   stats: { pet: 0, feed: 0, play: 0, hug: 0 },
   toys: [],
   ach: [],
@@ -41,10 +43,10 @@ const state = {
 };
 
 /* ========== 台词库 ========== */
-const PURR = ["呼噜呼噜……", "喵呜~", "蹭蹭你。", "尾巴摇得好开心。"];
-const EAT = ["啊呜，真香！", "这条鱼不错喵。", "吃饱才有力气拆家。"];
-const LONELY = ["喵……理理我嘛。", "好无聊，逗猫棒呢？", "你是不是忘了这里有一只猫？"];
-const HUNGRY = ["肚子好饿……小鱼干呢？🐟", "饿到能吃下一头牛（才怪）。", "再不喂我，我就咬数据线！"];
+const PURR = ["呼噜呼噜……", "喵呜~", "蹭蹭你。", "尾巴摇得好开心。", "你手心好暖，再摸五毛钱的。", "咕噜咕噜，幸福得像个小马达。"];
+const EAT = ["啊呜，真香！", "这条鱼不错喵。", "吃饱才有力气拆家。", "小鱼干是世界上最好的东西，没有之一。", "吃完这条就减肥，真的。"];
+const LONELY = ["喵……理理我嘛。", "好无聊，逗猫棒呢？", "你是不是忘了这里有一只猫？", "我已经盯着门口第三十七次了。", "再不理我，我就把桌上的东西都推下去。"];
+const HUNGRY = ["肚子好饿……小鱼干呢？🐟", "饿到能吃下一头牛（才怪）。", "再不喂我，我就咬数据线！", "猫粮碗空得能当回音壁了。", "饿。很饿。非常饿。喵。"];
 
 /* ========== 等待文案（按离开时长分级随机） ========== */
 const AWAY_SHORT = [
@@ -74,7 +76,8 @@ const BACK_LINES = [
 const HELLO_LINES = [
   "欢迎回来，{name}抬头看了你一眼。",
   "{name}正在打盹，听到动静竖起了耳朵。",
-  "{name}甩了甩尾巴，给你让了个位置。"
+  "{name}甩了甩尾巴，给你让了个位置。",
+  "你回来啦！{name}假装矜持了三秒。"
 ];
 function fillLine(tpl, awayMs) {
   return tpl.replaceAll("{dur}", fmtDur(awayMs)).replaceAll("{name}", state.name);
@@ -242,6 +245,10 @@ function load() {
       : [];
     state.staySec = Number.isFinite(data.staySec) ? Math.min(Math.max(0, data.staySec), 1e9) : 0;
     state.joinAt = Number.isFinite(data.joinAt) && data.joinAt > 0 && data.joinAt <= Date.now() ? data.joinAt : Date.now();
+    state.streak = Number.isFinite(data.streak) ? Math.min(Math.max(0, Math.trunc(data.streak)), 9999) : 0;
+    state.lastMeetDay = typeof data.lastMeetDay === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(data.lastMeetDay)
+      ? data.lastMeetDay
+      : "";
     return true;
   } catch (e) {
     return false;
@@ -260,6 +267,25 @@ function settleOffline() {
   return true;
 }
 
+/* ========== 连续陪伴 ========== */
+function ymd(d) {
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+function touchStreak(silent) {
+  const now = new Date();
+  const t = ymd(now);
+  if (state.lastMeetDay === t) return;
+  // 用日历日推算昨天，避免夏令时切换日的 23/25 小时误差
+  const yStr = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  state.streak = state.lastMeetDay === yStr ? Math.min(state.streak + 1, 9999) : 1;
+  state.lastMeetDay = t;
+  const bonus = Math.min(state.streak * 5, 50);
+  state.fish += bonus;
+  if (state.streak >= 2) logDiary(`连续陪伴第 ${state.streak} 天`);
+  if (!silent) say(`连续陪伴第 ${state.streak} 天！奖励 ${bonus} 小鱼干 🐟`);
+  render(); save();
+}
+
 /* ========== 标签页切走 / 回来 ========== */
 const TITLE = "云养猫 · 标签页里住着一只猫";
 let hiddenAt = 0;
@@ -269,6 +295,7 @@ document.addEventListener("visibilitychange", () => {
     applyTitle();
   } else {
     applyTitle();
+    touchStreak(false);
     const awayMs = Date.now() - hiddenAt;
     if (hiddenAt && awayMs > 15000) {
       state.mood = clamp(state.mood - Math.min((awayMs / 60000) * 0.2, 10));
@@ -340,6 +367,7 @@ function tick() {
   } else if (state.fed <= 25 && Math.random() < 0.3) say(pick(HUNGRY));
   else if (state.mood <= 25 && Math.random() < 0.25) say(pick(LONELY));
   else if (state.mood > 85 && Math.random() < 0.15) floatEmoji("✨");
+  touchStreak(false);
   render(); save();
 }
 setInterval(tick, TICK_MS);

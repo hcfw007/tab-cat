@@ -17,3 +17,4 @@ $("cat-wrap").style.transform = spotTransform("floor");
 if (!isReturning) {
   say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
 } else if (!hadOffline) say(fillLine(pick(HELLO_LINES), 0));
+touchStreak(!isReturning || hadOffline);
