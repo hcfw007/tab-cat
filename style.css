@@ -69,6 +69,7 @@ header.top { display: flex; align-items: center; justify-content: space-between;
 }
 .bubble {
   position: absolute; top: 26px; left: 26px; max-width: 250px; z-index: 3;
+  pointer-events: none;
   background: #fff; border-radius: 16px; padding: 12px 16px;
   font-size: 14px; line-height: 1.6;
   box-shadow: 0 10px 24px rgba(90, 60, 30, 0.12);
@@ -297,3 +298,27 @@ svg.cat.petted #cat-look { transform: rotate(9deg); }
 .boss-doc h2 { font-size: 17px; margin: 18px 0 8px; }
 .boss-doc ol { padding-left: 24px; }
 .boss-doc .meta { color: #666; font-size: 13px; }
+
+/* ============ 空间位置 ============ */
+.window, .floor, .box-prop { cursor: pointer; }
+.cat-wrap {
+  transition: transform 0.7s cubic-bezier(0.34, 1.16, 0.64, 1);
+  pointer-events: none;
+}
+svg.cat, svg.cat * { pointer-events: none; }
+svg.cat .fur, svg.cat .belly, svg.cat .eyeball, svg.cat .pupil, svg.cat .tail {
+  pointer-events: auto;
+}
+.box-prop {
+  position: absolute; left: 40px; bottom: 36px; font-size: 88px;
+  z-index: 3; user-select: none; line-height: 1;
+  filter: drop-shadow(0 6px 6px rgba(90, 60, 30, 0.25));
+}
+svg.cat { transform-origin: 50% 100%; }
+svg.cat.landing { animation: squash 0.5s ease; }
+@keyframes squash {
+  0% { transform: scaleY(1); }
+  35% { transform: scaleY(0.86) scaleX(1.07); }
+  70% { transform: scaleY(1.04) scaleX(0.98); }
+  100% { transform: scaleY(1); }
+}

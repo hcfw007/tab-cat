@@ -349,6 +349,56 @@ function applyPhase(firstLoad) {
 applyPhase(true);
 setInterval(() => applyPhase(false), 60000);
 
+/* ========== 空间位置：窗台 / 地板 / 纸箱 ========== */
+const SPOT_SCALE = { floor: 1, sill: 0.45, box: 0.5 };
+function spotTransform(next) {
+  const wrap = $("cat-wrap");
+  const H = wrap.offsetHeight;
+  const cx = wrap.offsetLeft + wrap.offsetWidth / 2;
+  const bottom = wrap.offsetTop + H;
+  if (next === "floor") return "translate(0px, 0px) scale(1)";
+  const target = $(next === "sill" ? "zone-sill" : "zone-box");
+  const s = SPOT_SCALE[next];
+  const tCx = target.offsetLeft + target.offsetWidth / 2;
+  const tBottom = target.offsetTop + target.offsetHeight;
+  const scaledHalf = (H * (1 - s)) / 2;
+  const sink = next === "box" ? -18 : 4;
+  let dy = tBottom + sink - (bottom - scaledHalf);
+  const minDy = 6 - (wrap.offsetTop + scaledHalf);
+  if (dy < minDy) dy = minDy;
+  return `translate(${tCx - cx}px, ${dy}px) scale(${s})`;
+}
+const SPOT_LINES = {
+  sill: ["{name}跳上窗台，看外面的小鸟。", "{name}趴在窗台上，尾巴一晃一晃。"],
+  box: ["{name}钻进纸箱，只露出一颗脑袋。", "纸箱是{name}的王座。"],
+  floor: ["{name}跳回地板。", "{name}伸了个懒腰，回到老位置。"]
+};
+let spot = "floor";
+let landTimer = null;
+function setSpot(next, quiet) {
+  if (next === spot) return;
+  if (next === "box" && !state.toys.includes("box")) {
+    say("还没有纸箱呢，去玩具小铺逛逛？");
+    return;
+  }
+  spot = next;
+  const cat = $("cat");
+  $("cat-wrap").style.transform = spotTransform(next);
+  clearTimeout(landTimer);
+  landTimer = setTimeout(() => {
+    cat.classList.add("landing");
+    landTimer = setTimeout(() => cat.classList.remove("landing"), 500);
+  }, 650);
+  floatEmoji(next === "sill" ? "🐦" : next === "box" ? "📦" : "🐾");
+  if (!quiet) say(fillLine(pick(SPOT_LINES[next]), 0));
+}
+$("zone-sill").addEventListener("click", () => setSpot("sill"));
+$("zone-floor").addEventListener("click", () => setSpot("floor"));
+$("zone-box").addEventListener("click", () => setSpot(spot === "box" ? "floor" : "box"));
+window.addEventListener("resize", () => {
+  $("cat-wrap").style.transform = spotTransform(spot);
+});
+
 /* ========== 玩具小铺 ========== */
 const TOYS = [
   { id: "yarn", emoji: "🧶", name: "毛线球", cost: 30 },
@@ -360,12 +410,13 @@ function renderToys() {
   holder.textContent = "";
   for (const id of state.toys) {
     const toy = TOYS.find((t) => t.id === id);
-    if (!toy) continue;
+    if (!toy || toy.id === "box") continue;
     const s = document.createElement("span");
     s.className = "toy-prop";
     s.textContent = toy.emoji;
     holder.appendChild(s);
   }
+  $("zone-box").hidden = !state.toys.includes("box");
 }
 function renderShop() {
   const shop = $("shop");
@@ -397,6 +448,7 @@ function buyToy(toy) {
   setCatState("happy", 2200);
   floatEmoji(toy.emoji);
   say(`${toy.name}到货！${state.name}兴奋地扑了上去。`);
+  if (toy.id === "box") setTimeout(() => setSpot("box", true), 400);
   renderShop(); render(); save();
 }
 
