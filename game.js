@@ -31,6 +31,9 @@ const state = {
   weatherUntil: 0,
   coat: "orange",
   coats: ["orange"],
+  diary: [],
+  staySec: 0,
+  joinAt: Date.now(),
   stats: { pet: 0, feed: 0, play: 0 },
   toys: [],
   ach: [],
@@ -253,6 +256,7 @@ function levelName() {
   for (const [need, text] of LEVELS) if (state.love >= need) name = text;
   return name;
 }
+var lastLevel = "";
 function render() {
   $("bar-fed").style.width = state.fed + "%";
   $("bar-mood").style.width = state.mood + "%";
@@ -268,6 +272,7 @@ function render() {
   renderName();
   renderShop();
   renderCoats();
+  renderDiary();
   checkAch();
 }
 
@@ -354,6 +359,14 @@ function load() {
     state.coats = Array.isArray(data.coats) ? [...new Set(data.coats.filter((id) => coatIds.includes(id)))] : [];
     if (!state.coats.includes("orange")) state.coats.unshift("orange");
     if (typeof state.coat !== "string" || !state.coats.includes(state.coat)) state.coat = "orange";
+    state.diary = Array.isArray(data.diary)
+      ? data.diary
+          .filter((e) => e && typeof e.text === "string" && Number.isFinite(e.t) && e.t > 0 && e.t <= Date.now() + 86400000)
+          .slice(0, 30)
+          .map((e) => ({ t: e.t, text: e.text.slice(0, 40) }))
+      : [];
+    state.staySec = Number.isFinite(data.staySec) ? Math.min(Math.max(0, data.staySec), 1e9) : 0;
+    state.joinAt = Number.isFinite(data.joinAt) && data.joinAt > 0 && data.joinAt <= Date.now() ? data.joinAt : Date.now();
     return true;
   } catch (e) {
     return false;
@@ -445,6 +458,7 @@ function tick() {
   if (!document.hidden) {
     state.fish += state.weather === "rain" ? 0.42 : 0.35;
     state.love += 0.2;
+    state.staySec += 5;
   }
   if (weatherChanged) {
     // 天气台词独占气泡，本 tick 不再抱怨
@@ -812,6 +826,7 @@ function buyToy(toy) {
   state.love += 3;
   setCatState("happy", 2200);
   floatEmoji(toy.emoji);
+  logDiary(`购入玩具「${toy.name}」`);
   say(`${toy.name}到货！${state.name}兴奋地扑了上去。`);
   if (toy.id === "box") setTimeout(() => setSpot("box", true), 400);
   if (toy.id === "yarn") setTimeout(() => { rollBall(); chaseBall(); }, 400);
@@ -861,6 +876,7 @@ function pickCoat(c) {
   }
   state.coat = c.id;
   $("cat").dataset.coat = c.id;
+  if (!owned) logDiary(`购入毛色「${c.name}」`);
   setCatState("happy", 1200);
   renderCoats();
   render(); save();
@@ -899,6 +915,7 @@ function checkAch() {
   for (const a of ACHS) {
     if (done[a.id] && !state.ach.includes(a.id)) {
       state.ach.push(a.id);
+      if (a.id !== "meet") logDiary(`解锁成就「${a.name}」`);
       toast(`🏅 成就解锁：${a.name}`);
       floatEmoji("🏅");
       changed = true;
@@ -925,10 +942,41 @@ $("cat-name").addEventListener("click", () => {
   if (name && name.trim()) {
     state.name = name.trim().slice(0, 8);
     renderName();
+    logDiary(`改名为「${state.name}」`);
     say(`以后就叫「${state.name}」啦！`);
     save();
   }
 });
+
+/* ========== 陪伴日记 ========== */
+function fmtStay() {
+  const m = Math.floor(state.staySec / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${m} 分钟`;
+}
+function logDiary(text) {
+  state.diary.unshift({ t: Date.now(), text });
+  state.diary = state.diary.slice(0, 30);
+  renderDiary();
+}
+function renderDiary() {
+  const list = $("diary");
+  list.textContent = "";
+  for (const e of state.diary.slice(0, 8)) {
+    const li = document.createElement("li");
+    const d = new Date(e.t);
+    const time = document.createElement("time");
+    time.textContent = `${d.getMonth() + 1}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const span = document.createElement("span");
+    span.textContent = e.text;
+    li.append(time, span);
+    list.appendChild(li);
+  }
+  $("stay-total").textContent = fmtStay();
+  $("join-days").textContent = Math.floor((Date.now() - state.joinAt) / 86400000) + 1;
+  $("stat-pet").textContent = state.stats.pet;
+  $("stat-feed").textContent = state.stats.feed;
+  $("stat-play").textContent = state.stats.play;
+}
 
 /* ========== 老板键 ========== */
 const BOSS_TITLE = "Q4工作周报（第 48 周）- WPS 文字";
@@ -950,6 +998,7 @@ document.addEventListener("keydown", (e) => {
 /* ========== 启动 ========== */
 const isReturning = load();
 clampBall();
+if (!isReturning) logDiary(`初次见面，它叫「${state.name}」`);
 const hadOffline = settleOffline();
 render();
 renderMute();
@@ -958,14 +1007,15 @@ if (!state.weatherUntil) state.weatherUntil = nextWeatherAt();
 else if (Date.now() >= state.weatherUntil) rollWeather();
 applyWeather(true);
 $("cat-wrap").style.transform = spotTransform("floor");
-if (!isReturning) say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
-else if (!hadOffline) say(fillLine(pick(HELLO_LINES), 0));
+if (!isReturning) {
+  say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
+} else if (!hadOffline) say(fillLine(pick(HELLO_LINES), 0));
 
 /* ========== 升级庆祝与彩蛋 ========== */
 const COMBO = ["呼噜声震天响！", "再摸就要掉毛了啦。", "你是不是对谁都这样？……但我喜欢。"];
-var lastLevel = "";
 function celebrate(lv) {
   playSound("chime");
+  logDiary(`升级为「${lv}」`);
   say(`🎉 升级啦！现在是「${lv}」。`);
   floatEmoji("🎉");
   setCatState("happy", 2400);

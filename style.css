@@ -362,6 +362,14 @@ svg.cat[data-coat="white"] { filter: drop-shadow(0 0 1.5px rgba(120, 90, 60, 0.5
 .ach-list li b { font-size: 13px; }
 .ach-list li em { font-style: normal; color: var(--ink-soft); margin-left: auto; }
 .ach-list li.got { background: #fff2e4; }
+
+/* ============ 陪伴日记 ============ */
+.stay { font-size: 13px; color: var(--ink-soft); margin-bottom: 10px; line-height: 1.8; }
+.stay b { color: var(--accent-deep); }
+.diary { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.diary li { display: flex; gap: 10px; font-size: 12px; line-height: 1.6; }
+.diary time { flex: none; color: #c3b29c; font-variant-numeric: tabular-nums; width: 78px; }
+.diary span { color: var(--ink); }
 .toast {
   position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
   background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px;
