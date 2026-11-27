@@ -85,6 +85,9 @@ function render() {
   $("love").textContent = Math.round(state.love);
   $("level").textContent = levelName();
   $("btn-feed").disabled = state.fish < 5;
+  const lv = levelName();
+  if (lastLevel && lv !== lastLevel) celebrate(lv);
+  lastLevel = lv;
 }
 
 /* ========== 互动 ========== */
@@ -95,14 +98,29 @@ function actOK(key, gapMs) {
   return true;
 }
 
-$("btn-pet").addEventListener("click", () => {
-  if (!actOK("pet", 500)) return;
+/* 点按钮或直接点猫本体都能摸头，连点有彩蛋 */
+let comboCount = 0;
+let comboTimer = null;
+function pet() {
+  if (!actOK("pet", 350)) return;
   state.mood = clamp(state.mood + 8);
   state.love += 1;
+  comboCount += 1;
+  clearTimeout(comboTimer);
+  comboTimer = setTimeout(() => { comboCount = 0; }, 1600);
+  setCatState("petted", 700);
   floatEmoji("❤️");
-  say(pick(PURR));
+  if (comboCount >= 3) {
+    state.love += 2;
+    floatEmoji("💖");
+    say(pick(COMBO));
+  } else {
+    say(pick(PURR));
+  }
   render(); save();
-});
+}
+$("btn-pet").addEventListener("click", pet);
+$("cat-wrap").addEventListener("click", pet);
 
 $("btn-feed").addEventListener("click", () => {
   if (state.fish < 5) return;
@@ -113,6 +131,10 @@ $("btn-feed").addEventListener("click", () => {
   setCatState("eating", 2200);
   floatEmoji("🐟");
   say(pick(EAT));
+  setTimeout(() => {
+    floatEmoji("🦴");
+    say("嗝~ 吃得好满足。");
+  }, 2300);
   render(); save();
 });
 
@@ -191,6 +213,7 @@ function tick() {
   }
   if (state.fed <= 25 && Math.random() < 0.3) say(pick(HUNGRY));
   else if (state.mood <= 25 && Math.random() < 0.25) say(pick(LONELY));
+  else if (state.mood > 85 && Math.random() < 0.15) floatEmoji("✨");
   render(); save();
 }
 setInterval(tick, TICK_MS);
@@ -273,3 +296,23 @@ const hadOffline = settleOffline();
 render();
 if (!isReturning) say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
 else if (!hadOffline) say(`欢迎回来，${state.name}抬头看了你一眼。`);
+
+/* ========== 升级庆祝与彩蛋 ========== */
+const COMBO = ["呼噜声震天响！", "再摸就要掉毛了啦。", "你是不是对谁都这样？……但我喜欢。"];
+var lastLevel = "";
+function celebrate(lv) {
+  say(`🎉 升级啦！现在是「${lv}」。`);
+  floatEmoji("🎉");
+  setCatState("happy", 2400);
+  const colors = ["#ff9f6b", "#f2c14e", "#7bc47f", "#5aa9e6", "#ff9db0", "#b28c5e"];
+  const fx = $("fx");
+  for (let i = 0; i < 26; i++) {
+    const bit = document.createElement("i");
+    bit.className = "confetti";
+    bit.style.left = Math.random() * 100 + "%";
+    bit.style.background = pick(colors);
+    bit.style.animationDelay = Math.random() * 0.5 + "s";
+    fx.appendChild(bit);
+    setTimeout(() => bit.remove(), 2400);
+  }
+}

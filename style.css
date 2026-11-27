@@ -229,3 +229,16 @@ svg.cat.act-flick #tail { animation: tail-flick 0.5s ease 3; }
   15% { opacity: 0.9; }
   100% { transform: translateY(-170px) translateX(20px); opacity: 0; }
 }
+
+/* ============ 互动反馈 ============ */
+.fx-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.confetti {
+  position: absolute; top: -14px; width: 10px; height: 14px; border-radius: 3px;
+  animation: confetti-fall 1.8s ease-in forwards;
+}
+svg.cat.petted #cat-look { transform: rotate(9deg); }
+
+@keyframes confetti-fall {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(360px) rotate(540deg); opacity: 0; }
+}
