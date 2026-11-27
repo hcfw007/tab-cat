@@ -34,7 +34,7 @@ const state = {
   diary: [],
   staySec: 0,
   joinAt: Date.now(),
-  stats: { pet: 0, feed: 0, play: 0 },
+  stats: { pet: 0, feed: 0, play: 0, hug: 0 },
   toys: [],
   ach: [],
   flags: {}
@@ -277,7 +277,7 @@ function render() {
 }
 
 /* ========== 互动 ========== */
-const lastAct = { pet: 0, ball: 0 };
+const lastAct = { pet: 0, ball: 0, hug: 0 };
 function actOK(key, gapMs) {
   if (Date.now() - lastAct[key] < gapMs) return false;
   lastAct[key] = Date.now();
@@ -308,7 +308,10 @@ function pet() {
   render(); save();
 }
 $("btn-pet").addEventListener("click", pet);
-$("cat-wrap").addEventListener("click", pet);
+$("cat-wrap").addEventListener("click", () => {
+  if (hugFired) { hugFired = false; return; }
+  pet();
+});
 
 $("btn-feed").addEventListener("click", () => {
   if (state.fish < 5) return;
@@ -348,7 +351,7 @@ function load() {
     if (!raw) return false;
     const data = JSON.parse(raw);
     Object.assign(state, data);
-    state.stats = Object.assign({ pet: 0, feed: 0, play: 0 }, data.stats);
+    state.stats = Object.assign({ pet: 0, feed: 0, play: 0, hug: 0 }, data.stats);
     state.toys = Array.isArray(data.toys) ? data.toys : [];
     state.ach = Array.isArray(data.ach) ? data.ach : [];
     state.flags = Object.assign({}, data.flags);
@@ -515,6 +518,11 @@ function scheduleIdle() {
       scheduleIdle();
       return;
     }
+    if (new Date().getHours() < 4 && spot === "floor" && !playMode && Math.random() < 0.25) {
+      zoomies();
+      scheduleIdle();
+      return;
+    }
     const cat = $("cat");
     const act = pick(IDLE_ACTS);
     cat.classList.add(act.cls);
@@ -643,6 +651,7 @@ function startPlay() {
   say(fillLine(PLAY_START, 0));
   playSound("meow");
   clearInterval(chaseInterval);
+  clearInterval(zoomTimer);
   clearTimeout(playTimer);
   chaseInterval = setInterval(chaseStep, 120);
   playTimer = setTimeout(endPlay, PLAY_MS);
@@ -753,6 +762,7 @@ function setSpot(next, quiet) {
   cat.classList.remove("landing");
   clearTimeout(landTimer);
   clearTimeout(chaseTimer);
+  clearInterval(zoomTimer);
   $("zone-box").classList.toggle("front", next === "box");
   $("stage").dataset.spot = next;
   $("cat-wrap").style.transform = spotTransform(next);
@@ -890,6 +900,8 @@ const ACHS = [
   { id: "feed20", name: "合格铲屎官", desc: "喂食 20 次" },
   { id: "longaway", name: "不离不弃", desc: "离开一整夜后回来" },
   { id: "nightowl", name: "夜猫子", desc: "凌晨还在陪它" },
+  { id: "hug10", name: "抱抱狂魔", desc: "抱抱 10 次" },
+  { id: "konami", name: "彩蛋猎人", desc: "发现神秘代码" },
   { id: "maxlove", name: "形影不离", desc: "达到 Lv.5" }
 ];
 function renderAch() {
@@ -910,6 +922,8 @@ function checkAch() {
     feed20: state.stats.feed >= 20,
     longaway: state.flags.longaway === true,
     nightowl: state.flags.nightowl === true,
+    hug10: state.stats.hug >= 10,
+    konami: state.flags.konami === true,
     maxlove: levelName() === "Lv.5 形影不离"
   };
   let changed = false;
@@ -979,6 +993,82 @@ function renderDiary() {
   $("stat-play").textContent = state.stats.play;
 }
 
+/* ========== 彩蛋包：抱抱 / 秘籍 / 凌晨跑酷 ========== */
+const HUG_LINES = ["被抱起来了，{name}发出呼噜声。", "{name}把脑袋埋进你怀里。", "抱着抱着，{name}眯起了眼睛。"];
+let hugTimer = null;
+let hugFired = false;
+$("cat-wrap").addEventListener("pointerdown", () => {
+  hugFired = false;
+  clearTimeout(hugTimer);
+  hugTimer = setTimeout(() => {
+    if (playMode || !actOK("hug", 1200)) return;
+    hugFired = true;
+    state.mood = clamp(state.mood + 10);
+    state.love += 2;
+    state.stats.hug += 1;
+    setCatState("happy", 1600);
+    const cat = $("cat");
+    cat.classList.add("hugged");
+    setTimeout(() => cat.classList.remove("hugged"), 1400);
+    playSound("purr");
+    floatEmoji("💕");
+    say(fillLine(pick(HUG_LINES), 0));
+    render(); save();
+  }, 550);
+});
+for (const ev of ["pointerup", "pointerleave", "pointercancel"]) {
+  $("cat-wrap").addEventListener(ev, () => clearTimeout(hugTimer));
+}
+
+const KONAMI = ["arrowup", "arrowup", "arrowdown", "arrowdown", "arrowleft", "arrowright", "arrowleft", "arrowright", "b", "a"];
+let konamiIdx = 0;
+document.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  konamiIdx = k === KONAMI[konamiIdx] ? konamiIdx + 1 : k === KONAMI[0] ? 1 : 0;
+  if (konamiIdx === KONAMI.length) {
+    konamiIdx = 0;
+    secretRain();
+  }
+});
+function secretRain() {
+  state.fish += 50;
+  state.mood = clamp(state.mood + 30);
+  state.flags.konami = true;
+  playSound("chime");
+  setCatState("happy", 2400);
+  confetti();
+  logDiary("神秘代码生效，天降小鱼干雨");
+  say("🎉 秘籍生效！下了一场小鱼干雨，+50 🐟");
+  render(); save();
+}
+
+let zoomTimer = null;
+function zoomies() {
+  const wrap = $("cat-wrap");
+  const dx = Math.min(180, $("stage").clientWidth * 0.3);
+  say(`凌晨 ${new Date().getHours()} 点，${state.name}突然开始跑酷！`);
+  playSound("meow");
+  wrap.style.transition = "transform 0.16s linear";
+  clearInterval(zoomTimer);
+  let n = 0;
+  zoomTimer = setInterval(() => {
+    if (playMode || spot !== "floor") {
+      clearInterval(zoomTimer);
+      wrap.style.transition = "";
+      wrap.style.transform = spotTransform(spot);
+      return;
+    }
+    n += 1;
+    wrap.style.transform = `translate(${(n % 2 ? -1 : 1) * dx}px, ${n % 3 === 0 ? -40 : 0}px) scale(1)`;
+    if (n >= 6) {
+      clearInterval(zoomTimer);
+      wrap.style.transition = "";
+      wrap.style.transform = spotTransform("floor");
+      floatEmoji("💫");
+    }
+  }, 160);
+}
+
 /* ========== 老板键 ========== */
 const BOSS_TITLE = "Q4工作周报（第 48 周）- WPS 文字";
 let bossOn = false;
@@ -993,7 +1083,8 @@ function toggleBoss() {
   applyTitle();
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" || e.key.toLowerCase() === "b") toggleBoss();
+  // 依赖注册顺序：Konami 监听器先于本监听器，konamiIdx 读到的是更新后的值
+  if (e.key === "Escape" || (e.key.toLowerCase() === "b" && konamiIdx < 8)) toggleBoss();
 });
 
 /* ========== 启动 ========== */
@@ -1015,12 +1106,7 @@ if (!isReturning) {
 
 /* ========== 升级庆祝与彩蛋 ========== */
 const COMBO = ["呼噜声震天响！", "再摸就要掉毛了啦。", "你是不是对谁都这样？……但我喜欢。"];
-function celebrate(lv) {
-  playSound("chime");
-  logDiary(`升级为「${lv}」`);
-  say(`🎉 升级啦！现在是「${lv}」。`);
-  floatEmoji("🎉");
-  setCatState("happy", 2400);
+function confetti() {
   const colors = ["#ff9f6b", "#f2c14e", "#7bc47f", "#5aa9e6", "#ff9db0", "#b28c5e"];
   const fx = $("fx");
   for (let i = 0; i < 26; i++) {
@@ -1032,4 +1118,12 @@ function celebrate(lv) {
     fx.appendChild(bit);
     setTimeout(() => bit.remove(), 2400);
   }
+}
+function celebrate(lv) {
+  playSound("chime");
+  logDiary(`升级为「${lv}」`);
+  say(`🎉 升级啦！现在是「${lv}」。`);
+  floatEmoji("🎉");
+  setCatState("happy", 2400);
+  confetti();
 }

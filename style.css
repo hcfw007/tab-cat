@@ -298,6 +298,7 @@ svg.cat.act-flick #tail { animation: tail-flick 0.5s ease 3; }
   animation: confetti-fall 1.8s ease-in forwards;
 }
 svg.cat.petted #cat-look { transform: rotate(9deg); }
+svg.cat.hugged { transform: translateY(-12px) scale(1.05); transition: transform 0.4s ease; }
 
 @keyframes confetti-fall {
   0% { transform: translateY(0) rotate(0); opacity: 1; }
