@@ -11,6 +11,7 @@
     <header class="top">
       <h1 class="title">云养猫<small>标签页里住着一只猫</small></h1>
       <div class="top-right">
+        <button class="icon-btn" id="btn-card" title="生成猫名片">📷</button>
         <button class="icon-btn" id="btn-mute" title="声音开关">🔊</button>
         <div class="fish-badge">🐟 <span class="num" id="fish">0</span></div>
       </div>
@@ -157,6 +158,16 @@
       <p>跨部门联调排期紧张，希望协调前端资源优先保障关键链路。</p>
       <p class="meta">（按 B 或 Esc 返回）</p>
     </article>
+  </div>
+
+  <div class="card-modal" id="card-modal" hidden>
+    <div class="card-modal-inner">
+      <img id="card-img" alt="猫名片" />
+      <div class="card-btns">
+        <button class="act" id="btn-card-save">保存图片</button>
+        <button class="act secondary" id="btn-card-close">关闭</button>
+      </div>
+    </div>
   </div>
 
   <script src="core.js" defer></script>

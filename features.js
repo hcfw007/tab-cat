@@ -280,6 +280,111 @@ function renderDiary() {
   $("stat-play").textContent = state.stats.play;
 }
 
+/* ========== 猫名片 ========== */
+// 注意：此表与 COATS[].swatch、style.css 的 svg.cat[data-coat] 变量三处同步维护
+const COAT_COLORS = {
+  orange: ["#f6a44b", "#ffe0b8"],
+  black: ["#4a4458", "#6b647d"],
+  white: ["#f4f1ec", "#ffffff"],
+  blue: ["#8fa3bf", "#b9c7db"],
+  calico: ["#f6a44b", "#fff6ec"]
+};
+// 克隆 SVG 并注入 <style>：页面里毛色靠 CSS 变量，序列化后变量会失效，需展开成实色
+function catImageSource() {
+  const [fur, belly] = COAT_COLORS[state.coat] || COAT_COLORS.orange;
+  const svg = $("cat").cloneNode(true);
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  svg.setAttribute("width", "220");
+  svg.setAttribute("height", "210");
+  // 去掉视线跟随的内联偏移，名片用稳定正视
+  for (const p of svg.querySelectorAll(".pupil")) p.removeAttribute("style");
+  const night = $("stage").dataset.phase === "night";
+  const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  style.textContent = `
+    .fur{fill:${fur}} .belly{fill:${belly}} .pink{fill:#ff9db0} .dark{fill:#3a2e28}
+    .eyeball{fill:#fff;stroke:#3a2e28;stroke-width:2.5} .glint{fill:#fff}
+    .pupil{fill:#3a2e28;transform-box:fill-box;transform-origin:center${night ? ";transform:scaleX(0.45)" : ""}}
+    .line{fill:none;stroke:${state.coat === "black" ? "#f4e9dc" : "#3a2e28"};stroke-width:4;stroke-linecap:round}
+    .whisker{fill:none;stroke:#e0cbae;stroke-width:3;stroke-linecap:round}
+    .tail{fill:none;stroke:${fur};stroke-width:18;stroke-linecap:round}
+    .patch{display:${state.coat === "calico" ? "block" : "none"};fill:#fff}
+    .patch.p-dark{fill:#4a4458}
+    .eyes-happy,.blush,.fish-prop,.mouth-open{display:none}
+    ${state.coat === "white" ? "svg{filter:drop-shadow(0 0 1.5px rgba(120,90,60,.55))}" : ""}
+  `;
+  svg.insertBefore(style, svg.firstChild);
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+}
+function drawCardBase(ctx) {
+  const g = ctx.createLinearGradient(0, 0, 640, 400);
+  g.addColorStop(0, "#fff2dd");
+  g.addColorStop(1, "#ffd9a8");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 640, 400);
+  ctx.fillStyle = "#4a3f35";
+  ctx.font = "bold 34px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+  ctx.fillText(state.name, 40, 76, 320);
+  ctx.font = "18px 'PingFang SC', sans-serif";
+  ctx.fillStyle = "#8a7a6a";
+  const coatName = (COATS.find((c) => c.id === state.coat) || COATS[0]).name;
+  ctx.fillText(`${levelName()} · ${coatName}`, 40, 110);
+  const days = Math.floor((Date.now() - state.joinAt) / 86400000) + 1;
+  ctx.fillText(`相识 ${days} 天 · 陪伴 ${fmtStay()} · 摸头 ${state.stats.pet} 次`, 40, 352);
+  ctx.fillStyle = "#bfae99";
+  ctx.font = "14px 'PingFang SC', sans-serif";
+  ctx.fillText(`成就 ${state.ach.length}/${ACHS.length} · 云养猫 · 标签页里住着一只猫`, 40, 382);
+}
+function textOnlyCard() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 400;
+  drawCardBase(canvas.getContext("2d"));
+  return canvas.toDataURL("image/png");
+}
+function showCard(dataUrl) {
+  $("card-img").src = dataUrl;
+  $("card-modal").hidden = false;
+}
+function generateCard() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 400;
+  drawCardBase(canvas.getContext("2d"));
+  const img = new Image();
+  img.onload = () => {
+    try {
+      canvas.getContext("2d").drawImage(img, 372, 64, 220, 210);
+      showCard(canvas.toDataURL("image/png"));
+    } catch (e) {
+      showCard(textOnlyCard());
+    }
+  };
+  img.onerror = () => showCard(textOnlyCard());
+  img.src = catImageSource();
+}
+$("btn-card").addEventListener("click", () => {
+  generateCard();
+  playSound("chime");
+  if (!state.flags.card) {
+    state.flags.card = true;
+    logDiary("给自己做了一张猫名片");
+    save();
+  }
+});
+$("btn-card-save").addEventListener("click", () => {
+  const safe = (state.name || "猫").replace(/[\\/:*?"<>|]/g, "_") || "猫";
+  const a = document.createElement("a");
+  a.href = $("card-img").src;
+  a.download = `${safe}的名片.png`;
+  a.click();
+});
+$("btn-card-close").addEventListener("click", () => {
+  $("card-modal").hidden = true;
+});
+$("card-modal").addEventListener("click", (e) => {
+  if (e.target === $("card-modal")) $("card-modal").hidden = true;
+});
+
 /* ========== 老板键 ========== */
 const BOSS_TITLE = "Q4工作周报（第 48 周）- WPS 文字";
 let bossOn = false;
