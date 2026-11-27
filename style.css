@@ -141,7 +141,7 @@ svg.cat.angry #tail { animation-duration: 0.8s; }
 /* ============ 眼睛与视线 ============ */
 .eyes-normal .eye { transform-box: fill-box; transform-origin: center; transition: transform 0.12s ease; }
 svg.cat .eyeball { fill: #fff; stroke: #3a2e28; stroke-width: 2.5; }
-svg.cat .pupil { fill: #3a2e28; transition: transform 0.25s ease; }
+svg.cat .pupil { fill: #3a2e28; transition: transform 0.25s ease; transform-box: fill-box; transform-origin: center; }
 svg.cat .glint { fill: #fff; }
 svg.cat.blink .eye { transform: scaleY(0.08); }
 #cat-look { transform: rotate(var(--gaze-rot, 0deg)); transform-box: view-box; transform-origin: 110px 130px; transition: transform 0.35s ease; }
@@ -182,4 +182,50 @@ svg.cat.act-flick #tail { animation: tail-flick 0.5s ease 3; }
 @keyframes tail-flick {
   0%, 100% { transform: rotate(0); }
   50% { transform: rotate(16deg); }
+}
+
+/* ============ 昼夜氛围 ============ */
+.window {
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--sky-a, #bfe6ff), var(--sky-b, #e7f5ff));
+  transition: background 1.5s ease;
+}
+.window .sun, .window .moon {
+  position: absolute; font-size: 26px; transition: opacity 1.5s ease, transform 1.5s ease;
+}
+.window .sun { top: 8px; left: 10px; }
+.window .moon { bottom: 8px; right: 10px; opacity: 0; transform: translateY(-16px); }
+.window .star {
+  position: absolute; width: 4px; height: 4px; border-radius: 50%;
+  background: #fff; opacity: 0; transition: opacity 1.5s ease;
+}
+.window .s1 { top: 14px; right: 18px; }
+.window .s2 { top: 38px; left: 16px; }
+.window .s3 { top: 62px; right: 32px; }
+.window .s4 { top: 24px; left: 48px; }
+.mote {
+  position: absolute; width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85); pointer-events: none;
+  animation: drift 9s linear infinite;
+}
+.mote.m1 { left: 18%; bottom: 22%; }
+.mote.m2 { left: 55%; bottom: 32%; animation-delay: 3s; }
+.mote.m3 { left: 76%; bottom: 18%; animation-delay: 6s; }
+.plant { position: absolute; left: 22px; bottom: 50px; font-size: 30px; z-index: 1; }
+
+.stage[data-phase="morning"] { --sky-a: #ffd9a0; --sky-b: #ffeccb; }
+.stage[data-phase="day"] { --sky-a: #a8d8ff; --sky-b: #d9eeff; }
+.stage[data-phase="dusk"] { --sky-a: #ff9e6d; --sky-b: #ffd0a8; }
+.stage[data-phase="night"] { --sky-a: #2c3a6b; --sky-b: #4a5a96; }
+.stage[data-phase="night"] .moon,
+.stage[data-phase="night"] .star { opacity: 1; transform: translateY(0); }
+.stage[data-phase="night"] .sun { opacity: 0; transform: translateY(18px); }
+.stage[data-phase="night"] .floor { background: #c9a678; border-top-color: #b28c5e; }
+.stage[data-phase="night"] .bubble { background: #fffdf8; }
+.stage[data-phase="night"] .mote { background: rgba(255, 255, 220, 0.9); }
+
+@keyframes drift {
+  0% { transform: translateY(0) translateX(0); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translateY(-170px) translateX(20px); opacity: 0; }
 }

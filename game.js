@@ -206,17 +206,22 @@ function scheduleBlink() {
 }
 scheduleBlink();
 
+let gazeDX = 0;
+let gazeDY = 0;
+function renderPupils() {
+  const night = $("stage").dataset.phase === "night";
+  const t = `translate(${gazeDX * 5}px, ${gazeDY * 4}px) scaleX(${night ? 0.45 : 1})`;
+  for (const p of document.querySelectorAll(".pupil")) p.style.transform = t;
+  $("cat-look").style.setProperty("--gaze-rot", `${gazeDX * 4}deg`);
+}
 function updateGaze(e) {
   const rect = $("cat").getBoundingClientRect();
   if (!rect.width) return;
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height * 0.42;
-  const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 260));
-  const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 220));
-  for (const p of document.querySelectorAll(".pupil")) {
-    p.style.transform = `translate(${dx * 5}px, ${dy * 4}px)`;
-  }
-  $("cat-look").style.setProperty("--gaze-rot", `${dx * 4}deg`);
+  gazeDX = Math.max(-1, Math.min(1, (e.clientX - cx) / 260));
+  gazeDY = Math.max(-1, Math.min(1, (e.clientY - cy) / 220));
+  renderPupils();
 }
 document.addEventListener("mousemove", updateGaze);
 
@@ -240,6 +245,27 @@ function scheduleIdle() {
   }, 7000 + Math.random() * 9000);
 }
 scheduleIdle();
+
+/* ========== 昼夜氛围 ========== */
+function dayPhase() {
+  const h = new Date().getHours();
+  if (h >= 6 && h < 10) return "morning";
+  if (h >= 10 && h < 17) return "day";
+  if (h >= 17 && h < 19) return "dusk";
+  return "night";
+}
+const NIGHT = ["夜深了，本喵精神正好。", "月亮好圆，适合跑酷。", "熬夜对皮肤不好，但对猫很好。"];
+let phase = "";
+function applyPhase(firstLoad) {
+  const p = dayPhase();
+  if (p === phase) return;
+  phase = p;
+  $("stage").dataset.phase = p;
+  renderPupils();
+  if (p === "night" && !firstLoad) say(pick(NIGHT));
+}
+applyPhase(true);
+setInterval(() => applyPhase(false), 60000);
 
 /* ========== 启动 ========== */
 const isReturning = load();
