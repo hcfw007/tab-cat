@@ -25,6 +25,7 @@ const state = {
   fish: 20,     // 小鱼干
   lastSeen: Date.now(),
   name: "橘座",
+  ballX: 200,
   stats: { pet: 0, feed: 0, play: 0 },
   toys: [],
   ach: [],
@@ -140,7 +141,7 @@ function render() {
 }
 
 /* ========== 互动 ========== */
-const lastAct = { pet: 0, play: 0 };
+const lastAct = { pet: 0, play: 0, ball: 0 };
 function actOK(key, gapMs) {
   if (Date.now() - lastAct[key] < gapMs) return false;
   lastAct[key] = Date.now();
@@ -223,6 +224,7 @@ function load() {
     state.toys = Array.isArray(data.toys) ? data.toys : [];
     state.ach = Array.isArray(data.ach) ? data.ach : [];
     state.flags = Object.assign({}, data.flags);
+    state.ballX = Number.isFinite(data.ballX) ? data.ballX : 200;
     return true;
   } catch (e) {
     return false;
@@ -317,6 +319,12 @@ const IDLE_ACTS = [
 ];
 function scheduleIdle() {
   setTimeout(() => {
+    if (spot === "floor" && state.toys.includes("yarn") && !$("cat").classList.contains("eating") && Math.random() < 0.3) {
+      rollBall();
+      chaseBall();
+      scheduleIdle();
+      return;
+    }
     const cat = $("cat");
     const act = pick(IDLE_ACTS);
     cat.classList.add(act.cls);
@@ -349,6 +357,42 @@ function applyPhase(firstLoad) {
 applyPhase(true);
 setInterval(() => applyPhase(false), 60000);
 
+/* ========== 毛线球：滚动与追逐 ========== */
+const ROLL_LINES = ["毛线球滚啊滚……", "{name}的眼睛跟着球转。", "骨碌碌——"];
+const CATCH_LINES = ["{name}扑住毛线球，抱起来打滚。", "抓到了！{name}一脸得意。", "{name}用爪子拨了拨球，又把它推开。"];
+let ballRot = 0;
+let chaseTimer = null;
+function applyBall() {
+  const b = $("ball");
+  b.style.setProperty("--x", `${state.ballX}px`);
+  b.style.setProperty("--r", `${ballRot}deg`);
+}
+function rollBall() {
+  const SW = $("stage").clientWidth;
+  const from = state.ballX;
+  state.ballX = 40 + Math.random() * Math.max(40, SW - 130);
+  ballRot += (state.ballX - from) * 1.4;
+  applyBall();
+}
+function chaseBall() {
+  if (spot !== "floor" || !state.toys.includes("yarn")) return;
+  $("cat-wrap").style.transform = spotTransform("floor");
+  clearTimeout(chaseTimer);
+  chaseTimer = setTimeout(() => {
+    if (spot !== "floor" || $("cat").classList.contains("eating")) return;
+    setCatState("happy", 1800);
+    floatEmoji("🧶");
+    say(fillLine(pick(CATCH_LINES), 0));
+  }, 750);
+}
+$("ball").addEventListener("click", () => {
+  if (!actOK("ball", 400)) return;
+  rollBall();
+  say(fillLine(pick(ROLL_LINES), 0));
+  setCatState("happy", 1200);
+  chaseBall();
+});
+
 /* ========== 空间位置：窗台 / 地板 / 纸箱 ========== */
 const SPOT_SCALE = { floor: 1, sill: 0.45, box: 0.5 };
 function spotTransform(next) {
@@ -356,7 +400,18 @@ function spotTransform(next) {
   const H = wrap.offsetHeight;
   const cx = wrap.offsetLeft + wrap.offsetWidth / 2;
   const bottom = wrap.offsetTop + H;
-  if (next === "floor") return "translate(0px, 0px) scale(1)";
+  if (next === "floor") {
+    if (!state.toys.includes("yarn")) return "translate(0px, 0px) scale(1)";
+    const b = $("ball");
+    const SW = $("stage").clientWidth;
+    const half = wrap.offsetWidth / 2;
+    let dx = state.ballX + b.offsetWidth / 2 - cx;
+    const minDx = half * 0.8 - cx;
+    const maxDx = SW - half * 0.8 - cx;
+    if (dx < minDx) dx = minDx;
+    if (dx > maxDx) dx = maxDx;
+    return `translate(${dx}px, 0px) scale(1)`;
+  }
   const target = $(next === "sill" ? "zone-sill" : "zone-box");
   const s = SPOT_SCALE[next];
   const tCx = target.offsetLeft + target.offsetWidth / 2;
@@ -383,8 +438,11 @@ function setSpot(next, quiet) {
   }
   spot = next;
   const cat = $("cat");
-  $("cat-wrap").style.transform = spotTransform(next);
+  cat.classList.remove("landing");
   clearTimeout(landTimer);
+  clearTimeout(chaseTimer);
+  $("zone-box").classList.toggle("front", next === "box");
+  $("cat-wrap").style.transform = spotTransform(next);
   landTimer = setTimeout(() => {
     cat.classList.add("landing");
     landTimer = setTimeout(() => cat.classList.remove("landing"), 500);
@@ -396,6 +454,9 @@ $("zone-sill").addEventListener("click", () => setSpot("sill"));
 $("zone-floor").addEventListener("click", () => setSpot("floor"));
 $("zone-box").addEventListener("click", () => setSpot(spot === "box" ? "floor" : "box"));
 window.addEventListener("resize", () => {
+  const SW = $("stage").clientWidth;
+  state.ballX = Math.min(state.ballX, Math.max(40, SW - 90));
+  applyBall();
   $("cat-wrap").style.transform = spotTransform(spot);
 });
 
@@ -410,13 +471,15 @@ function renderToys() {
   holder.textContent = "";
   for (const id of state.toys) {
     const toy = TOYS.find((t) => t.id === id);
-    if (!toy || toy.id === "box") continue;
+    if (!toy || toy.id === "box" || toy.id === "yarn") continue;
     const s = document.createElement("span");
     s.className = "toy-prop";
     s.textContent = toy.emoji;
     holder.appendChild(s);
   }
   $("zone-box").hidden = !state.toys.includes("box");
+  $("ball").hidden = !state.toys.includes("yarn");
+  applyBall();
 }
 function renderShop() {
   const shop = $("shop");
@@ -449,6 +512,7 @@ function buyToy(toy) {
   floatEmoji(toy.emoji);
   say(`${toy.name}到货！${state.name}兴奋地扑了上去。`);
   if (toy.id === "box") setTimeout(() => setSpot("box", true), 400);
+  if (toy.id === "yarn") setTimeout(() => { rollBall(); chaseBall(); }, 400);
   renderShop(); render(); save();
 }
 
@@ -537,6 +601,7 @@ document.addEventListener("keydown", (e) => {
 const isReturning = load();
 const hadOffline = settleOffline();
 render();
+$("cat-wrap").style.transform = spotTransform("floor");
 if (!isReturning) say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
 else if (!hadOffline) say(fillLine(pick(HELLO_LINES), 0));
 
