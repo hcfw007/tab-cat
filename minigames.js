@@ -272,7 +272,7 @@ for (const ev of ["pointerup", "pointerleave", "pointercancel"]) {
 const KONAMI = ["arrowup", "arrowup", "arrowdown", "arrowdown", "arrowleft", "arrowright", "arrowleft", "arrowright", "b", "a"];
 let konamiIdx = 0;
 document.addEventListener("keydown", (e) => {
-  const k = e.key.toLowerCase();
+  const k = e.key?.toLowerCase();
   konamiIdx = k === KONAMI[konamiIdx] ? konamiIdx + 1 : k === KONAMI[0] ? 1 : 0;
   if (konamiIdx === KONAMI.length) {
     konamiIdx = 0;

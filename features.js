@@ -444,13 +444,21 @@ function applyTitle() {
   else if (document.hidden) document.title = "喵…（在等你）";
   else document.title = TITLE;
 }
+const CAT_ICON = document.querySelector("link[rel=icon]").href;
+const NEUTRAL_ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%23f2f2f2' width='64' height='64' rx='8'/%3E%3Crect fill='%23fff' x='14' y='10' width='36' height='44' rx='3'/%3E%3Cg fill='%23b8b8b8'%3E%3Crect x='20' y='20' width='24' height='3'/%3E%3Crect x='20' y='28' width='24' height='3'/%3E%3Crect x='20' y='36' width='16' height='3'/%3E%3C/g%3E%3C/svg%3E";
 function toggleBoss() {
   bossOn = !bossOn;
   $("boss").hidden = !bossOn;
+  if (bossOn) $("card-modal").hidden = true;
+  document.querySelector("link[rel=icon]").href = bossOn ? NEUTRAL_ICON : CAT_ICON;
   setMasterMuted(bossOn || state.muted);
   applyTitle();
 }
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !bossOn && !$("card-modal").hasAttribute("hidden")) {
+    $("card-modal").hidden = true;
+    return;
+  }
   // 依赖注册顺序：Konami 监听器先于本监听器，konamiIdx 读到的是更新后的值
-  if (e.key === "Escape" || (e.key.toLowerCase() === "b" && konamiIdx < 8)) toggleBoss();
+  if (e.key === "Escape" || (e.key?.toLowerCase() === "b" && konamiIdx < 8)) toggleBoss();
 });

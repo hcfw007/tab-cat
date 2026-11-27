@@ -411,7 +411,7 @@ svg.cat[data-coat="white"] { filter: drop-shadow(0 0 1.5px rgba(120, 90, 60, 0.5
 .toast {
   position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
   background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px;
-  font-size: 14px; z-index: 50; animation: toast-in 2.6s ease forwards;
+  font-size: 14px; z-index: 80; animation: toast-in 2.6s ease forwards;
 }
 @keyframes toast-in {
   0% { opacity: 0; transform: translate(-50%, -16px); }
