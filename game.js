@@ -754,6 +754,7 @@ function setSpot(next, quiet) {
   clearTimeout(landTimer);
   clearTimeout(chaseTimer);
   $("zone-box").classList.toggle("front", next === "box");
+  $("stage").dataset.spot = next;
   $("cat-wrap").style.transform = spotTransform(next);
   landTimer = setTimeout(() => {
     cat.classList.add("landing");
@@ -1006,6 +1007,7 @@ $("cat").dataset.coat = state.coat;
 if (!state.weatherUntil) state.weatherUntil = nextWeatherAt();
 else if (Date.now() >= state.weatherUntil) rollWeather();
 applyWeather(true);
+$("stage").dataset.spot = spot;
 $("cat-wrap").style.transform = spotTransform("floor");
 if (!isReturning) {
   say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
