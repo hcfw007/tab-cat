@@ -218,14 +218,16 @@ function sPurr() {
   tone({ type: "sine", from: 115, to: 95, dur: 1.1, vol: 0.05, curve: "lin" });
 }
 function sCrunch() {
-  noiseBurst({ dur: 0.1, freq: 900, q: 1.5, vol: 0.16 });
-  setTimeout(() => noiseBurst({ dur: 0.09, freq: 700, q: 1.5, vol: 0.13 }), 140);
-  setTimeout(() => noiseBurst({ dur: 0.08, freq: 500, q: 1.5, vol: 0.1 }), 280);
+  const v = 0.9 + Math.random() * 0.2;
+  noiseBurst({ dur: 0.1, freq: 900 * v, q: 1.5, vol: 0.16 });
+  setTimeout(() => noiseBurst({ dur: 0.09, freq: 700 * v, q: 1.5, vol: 0.13 }), 140);
+  setTimeout(() => noiseBurst({ dur: 0.08, freq: 500 * v, q: 1.5, vol: 0.1 }), 280);
 }
 function sChime() {
-  tone({ type: "sine", from: 660, to: 660, dur: 0.18, vol: 0.11, curve: "lin" });
-  setTimeout(() => tone({ type: "sine", from: 880, to: 880, dur: 0.22, vol: 0.11, curve: "lin" }), 130);
-  setTimeout(() => tone({ type: "sine", from: 1170, to: 1170, dur: 0.3, vol: 0.09, curve: "lin" }), 260);
+  const v = 0.96 + Math.random() * 0.08;
+  tone({ type: "sine", from: 660 * v, to: 660 * v, dur: 0.18, vol: 0.11, curve: "lin" });
+  setTimeout(() => tone({ type: "sine", from: 880 * v, to: 880 * v, dur: 0.22, vol: 0.11, curve: "lin" }), 130);
+  setTimeout(() => tone({ type: "sine", from: 1170 * v, to: 1170 * v, dur: 0.3, vol: 0.09, curve: "lin" }), 260);
 }
 const SOUNDS = { meow: sMeow, purr: sPurr, crunch: sCrunch, chime: sChime };
 function playSound(name) {
@@ -242,9 +244,11 @@ $("btn-mute").addEventListener("click", () => {
   state.muted = !state.muted;
   renderMute();
   save();
-  setMasterMuted(state.muted);
+  setMasterMuted(state.muted || bossOn);
   if (!state.muted) playSound("purr");
 });
+document.addEventListener("pointerup", () => ac(), { passive: true });
+document.addEventListener("keydown", () => ac(), { once: true });
 
 /* ========== 渲染 ========== */
 const LEVELS = [
@@ -651,7 +655,7 @@ function startPlay() {
   say(fillLine(PLAY_START, 0));
   playSound("meow");
   clearInterval(chaseInterval);
-  clearInterval(zoomTimer);
+  stopZoomies();
   clearTimeout(playTimer);
   chaseInterval = setInterval(chaseStep, 120);
   playTimer = setTimeout(endPlay, PLAY_MS);
@@ -762,7 +766,7 @@ function setSpot(next, quiet) {
   cat.classList.remove("landing");
   clearTimeout(landTimer);
   clearTimeout(chaseTimer);
-  clearInterval(zoomTimer);
+  stopZoomies();
   $("zone-box").classList.toggle("front", next === "box");
   $("stage").dataset.spot = next;
   $("cat-wrap").style.transform = spotTransform(next);
@@ -1043,6 +1047,10 @@ function secretRain() {
 }
 
 let zoomTimer = null;
+function stopZoomies() {
+  clearInterval(zoomTimer);
+  $("cat-wrap").style.transition = "";
+}
 function zoomies() {
   const wrap = $("cat-wrap");
   const dx = Math.min(180, $("stage").clientWidth * 0.3);
@@ -1080,6 +1088,7 @@ function applyTitle() {
 function toggleBoss() {
   bossOn = !bossOn;
   $("boss").hidden = !bossOn;
+  setMasterMuted(bossOn || state.muted);
   applyTitle();
 }
 document.addEventListener("keydown", (e) => {

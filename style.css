@@ -448,10 +448,10 @@ button, .name-chip, .box-prop, .ball, .window, .floor, .stage, svg.cat {
   .card { padding: 14px 12px; }
   .stage { height: 300px; }
   .bubble {
-    top: 12px; left: 12px; right: 12px; max-width: none;
-    font-size: 13px; padding: 10px 12px; line-height: 1.5;
-    display: -webkit-box; -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical; overflow: hidden;
+    top: 8px; left: 12px; right: 12px; max-width: none;
+    font-size: 13px; padding: 8px 12px 0; line-height: 1.5;
+    border-bottom: 8px solid transparent;
+    max-height: 55px; overflow: hidden;
   }
   .bubble::after { left: 24px; }
   .stage[data-spot="sill"] .bubble { top: auto; bottom: 10px; }
