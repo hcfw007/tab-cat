@@ -40,8 +40,14 @@ python3 -m http.server 8000
 ```
 index.html   页面结构与猫咪 SVG（含三花斑块、表情分层）
 style.css    全部样式动画（昼夜/天气/毛色/响应式/reduced-motion）
-game.js      数值、互动、声音、小游戏、存档、成就、老板键、彩蛋
+core.js      基础工具、状态、台词、渲染、互动、存档、标签页陪伴、天气、时间推进
+audio.js     Web Audio 声音合成与静音
+minigames.js 眨眼/视线、待机动作、昼夜、毛线球、逗猫棒、彩蛋、升级庆祝
+features.js  空间位置、玩具小铺、毛色工坊、成就、命名、陪伴日记、老板键
+main.js      启动初始化
 ```
+
+脚本按 `core → audio → minigames → features → main` 顺序以 `defer` 加载，顶层语句只依赖本文件或更早加载的文件。
 
 ## 更新记录
 
