@@ -116,15 +116,29 @@ function setCatState(cls, durationMs) {
 
 /* ========== 声音合成（Web Audio，零资源文件） ========== */
 let audioCtx = null;
+let masterGain = null;
 function ac() {
-  if (state.muted) return null;
+  if (state.muted || bossOn) return null;
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
     audioCtx = new Ctx();
   }
-  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-  return audioCtx;
+  if (audioCtx.state !== "running") audioCtx.resume().catch(() => {});
+  return audioCtx.state === "running" ? audioCtx : null;
+}
+function master(ctx) {
+  if (!masterGain) {
+    masterGain = ctx.createGain();
+    masterGain.gain.value = state.muted ? 0 : 1;
+    masterGain.connect(ctx.destination);
+  }
+  return masterGain;
+}
+function setMasterMuted(muted) {
+  if (masterGain && audioCtx) {
+    masterGain.gain.setValueAtTime(muted ? 0 : 1, audioCtx.currentTime);
+  }
 }
 function tone({ type = "sine", from = 440, to = 440, dur = 0.2, vol = 0.15, curve = "exp" }) {
   const ctx = ac();
@@ -139,7 +153,7 @@ function tone({ type = "sine", from = 440, to = 440, dur = 0.2, vol = 0.15, curv
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(g).connect(ctx.destination);
+  osc.connect(g).connect(master(ctx));
   osc.start(t);
   osc.stop(t + dur + 0.05);
 }
@@ -159,12 +173,13 @@ function noiseBurst({ dur = 0.12, freq = 1200, q = 1.2, vol = 0.2 }) {
   filter.Q.value = q;
   const g = ctx.createGain();
   g.gain.value = vol;
-  src.connect(filter).connect(g).connect(ctx.destination);
+  src.connect(filter).connect(g).connect(master(ctx));
   src.start(t);
 }
 function sMeow() {
-  tone({ type: "sawtooth", from: 620, to: 320, dur: 0.32, vol: 0.07 });
-  tone({ type: "sine", from: 900, to: 500, dur: 0.28, vol: 0.05 });
+  const v = 0.95 + Math.random() * 0.1;
+  tone({ type: "sawtooth", from: 620 * v, to: 320 * v, dur: 0.32, vol: 0.07 });
+  tone({ type: "sine", from: 900 * v, to: 500 * v, dur: 0.28, vol: 0.05 });
 }
 function sPurr() {
   const ctx = ac();
@@ -182,7 +197,7 @@ function sPurr() {
   src.buffer = buf;
   const lp = ctx.createBiquadFilter();
   lp.type = "lowpass";
-  lp.frequency.value = 180;
+  lp.frequency.value = 340;
   const g = ctx.createGain();
   const lfo = ctx.createOscillator();
   const lfoGain = ctx.createGain();
@@ -190,10 +205,11 @@ function sPurr() {
   lfoGain.gain.value = 0.06;
   lfo.connect(lfoGain).connect(g.gain);
   g.gain.value = 0.12;
-  src.connect(lp).connect(g).connect(ctx.destination);
+  src.connect(lp).connect(g).connect(master(ctx));
   src.start(t);
   lfo.start(t);
   lfo.stop(t + 1.2);
+  tone({ type: "sine", from: 115, to: 95, dur: 1.1, vol: 0.05, curve: "lin" });
 }
 function sCrunch() {
   noiseBurst({ dur: 0.1, freq: 900, q: 1.5, vol: 0.16 });
@@ -211,13 +227,17 @@ function playSound(name) {
   if (fn) fn();
 }
 function renderMute() {
-  $("btn-mute").textContent = state.muted ? "🔇" : "🔊";
+  const btn = $("btn-mute");
+  btn.textContent = state.muted ? "🔇" : "🔊";
+  btn.setAttribute("aria-pressed", String(state.muted));
+  btn.setAttribute("aria-label", state.muted ? "开启声音" : "关闭声音");
 }
 $("btn-mute").addEventListener("click", () => {
   state.muted = !state.muted;
   renderMute();
-  if (!state.muted) playSound("purr");
   save();
+  setMasterMuted(state.muted);
+  if (!state.muted) playSound("purr");
 });
 
 /* ========== 渲染 ========== */
