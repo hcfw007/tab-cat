@@ -27,6 +27,8 @@ const state = {
   name: "橘座",
   ballX: 200,
   muted: false,
+  weather: "clear",
+  weatherUntil: 0,
   stats: { pet: 0, feed: 0, play: 0 },
   toys: [],
   ach: [],
@@ -355,6 +357,8 @@ function load() {
     state.ach = Array.isArray(data.ach) ? data.ach : [];
     state.flags = Object.assign({}, data.flags);
     state.ballX = Number.isFinite(data.ballX) ? data.ballX : 200;
+    if (!WEATHERS.includes(state.weather)) state.weather = "clear";
+    if (!Number.isFinite(state.weatherUntil)) state.weatherUntil = 0;
     return true;
   } catch (e) {
     return false;
@@ -393,16 +397,63 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+/* ========== 天气系统 ========== */
+const WEATHERS = ["clear", "rain", "snow", "wind"];
+const WEATHER_LINES = {
+  clear: ["天晴了，阳光挪到了地板上。", "窗外有鸟叫，{name}竖起了耳朵。"],
+  rain: ["下雨了，{name}盯着玻璃上的水珠。", "雨声好适合睡觉，{name}打了个哈欠。"],
+  snow: ["下雪了！{name}的鼻子贴上玻璃。", "雪花落在窗台上，{name}想伸手抓。"],
+  wind: ["风好大，窗帘在跳舞。", "{name}的毛被风吹成了中分。"]
+};
+function nextWeatherAt() {
+  return Date.now() + (2 + Math.random() * 3) * 60000;
+}
+function renderWeatherParticles() {
+  const box = $("weather");
+  box.textContent = "";
+  box.className = "weather " + state.weather;
+  const counts = { clear: 0, rain: 12, snow: 10, wind: 6 };
+  const n = counts[state.weather] || 0;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("i");
+    p.style.left = Math.round(Math.random() * 100) + "%";
+    if (state.weather === "wind") p.style.top = 15 + Math.round(Math.random() * 60) + "%";
+    p.style.animationDelay = (-Math.random() * 4).toFixed(2) + "s";
+    p.style.animationDuration = (1.6 + Math.random() * 1.6).toFixed(2) + "s";
+    box.appendChild(p);
+  }
+}
+function applyWeather(firstLoad) {
+  $("stage").dataset.weather = state.weather;
+  renderWeatherParticles();
+  if (!firstLoad) say(fillLine(pick(WEATHER_LINES[state.weather]), 0));
+}
+function rollWeather() {
+  let next = pick(WEATHERS);
+  if (next === state.weather) next = WEATHERS[(WEATHERS.indexOf(next) + 1) % WEATHERS.length];
+  state.weather = next;
+  state.weatherUntil = nextWeatherAt();
+}
+function weatherTick() {
+  if (Date.now() < state.weatherUntil) return false;
+  rollWeather();
+  applyWeather(false);
+  return true;
+}
+
 /* ========== 时间推进 ========== */
 function tick() {
+  const weatherChanged = weatherTick();
   if (new Date().getHours() < 4) state.flags.nightowl = true;
   state.fed = clamp(state.fed - 0.8);
   state.mood = clamp(state.mood - (state.fed <= 25 ? 1.2 : 0.5));
   if (!document.hidden) {
-    state.fish += 0.35;
+    state.fish += state.weather === "rain" ? 0.42 : 0.35;
     state.love += 0.2;
   }
-  if (state.fed <= 25 && Math.random() < 0.3) say(pick(HUNGRY));
+  if (weatherChanged) {
+    // 天气台词独占气泡，本 tick 不再抱怨
+  } else if (state.fed <= 25 && Math.random() < 0.3) say(pick(HUNGRY));
   else if (state.mood <= 25 && Math.random() < 0.25) say(pick(LONELY));
   else if (state.mood > 85 && Math.random() < 0.15) floatEmoji("✨");
   render(); save();
@@ -737,6 +788,9 @@ clampBall();
 const hadOffline = settleOffline();
 render();
 renderMute();
+if (!state.weatherUntil) state.weatherUntil = nextWeatherAt();
+else if (Date.now() >= state.weatherUntil) rollWeather();
+applyWeather(true);
 $("cat-wrap").style.transform = spotTransform("floor");
 if (!isReturning) say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
 else if (!hadOffline) say(fillLine(pick(HELLO_LINES), 0));
