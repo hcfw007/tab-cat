@@ -24,7 +24,11 @@ const state = {
   love: 0,      // 亲密度（只增不减）
   fish: 20,     // 小鱼干
   lastSeen: Date.now(),
-  name: "橘座"
+  name: "橘座",
+  stats: { pet: 0, feed: 0, play: 0 },
+  toys: [],
+  ach: [],
+  flags: {}
 };
 
 /* ========== 台词库 ========== */
@@ -88,6 +92,9 @@ function render() {
   const lv = levelName();
   if (lastLevel && lv !== lastLevel) celebrate(lv);
   lastLevel = lv;
+  renderName();
+  renderShop();
+  checkAch();
 }
 
 /* ========== 互动 ========== */
@@ -105,6 +112,7 @@ function pet() {
   if (!actOK("pet", 350)) return;
   state.mood = clamp(state.mood + 8);
   state.love += 1;
+  state.stats.pet += 1;
   comboCount += 1;
   clearTimeout(comboTimer);
   comboTimer = setTimeout(() => { comboCount = 0; }, 1600);
@@ -125,6 +133,7 @@ $("cat-wrap").addEventListener("click", pet);
 $("btn-feed").addEventListener("click", () => {
   if (state.fish < 5) return;
   state.fish -= 5;
+  state.stats.feed += 1;
   state.fed = clamp(state.fed + 25);
   state.mood = clamp(state.mood + 5);
   state.love += 1;
@@ -143,6 +152,7 @@ $("btn-play").addEventListener("click", () => {
   state.mood = clamp(state.mood + 15);
   state.fed = clamp(state.fed - 4);
   state.love += 2;
+  state.stats.play += 1;
   setCatState("happy", 1800);
   floatEmoji("✨");
   say(pick(PLAY));
@@ -165,7 +175,12 @@ function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
-    Object.assign(state, JSON.parse(raw));
+    const data = JSON.parse(raw);
+    Object.assign(state, data);
+    state.stats = Object.assign({ pet: 0, feed: 0, play: 0 }, data.stats);
+    state.toys = Array.isArray(data.toys) ? data.toys : [];
+    state.ach = Array.isArray(data.ach) ? data.ach : [];
+    state.flags = Object.assign({}, data.flags);
     return true;
   } catch (e) {
     return false;
@@ -178,6 +193,7 @@ function settleOffline() {
   state.fish += awayMin * 0.35;
   state.fed = clamp(state.fed - awayMin * 0.2);
   state.mood = clamp(state.mood - awayMin * 0.15);
+  if (awayMin >= 480) state.flags.longaway = true;
   say(`你离开了 ${fmtDur(awayMs)}。这段时间，${state.name}一直趴在窗边等你。`);
   setCatState("miss", 3000);
   return true;
@@ -205,6 +221,7 @@ document.addEventListener("visibilitychange", () => {
 
 /* ========== 时间推进 ========== */
 function tick() {
+  if (new Date().getHours() < 4) state.flags.nightowl = true;
   state.fed = clamp(state.fed - 0.8);
   state.mood = clamp(state.mood - (state.fed <= 25 ? 1.2 : 0.5));
   if (!document.hidden) {
@@ -289,6 +306,121 @@ function applyPhase(firstLoad) {
 }
 applyPhase(true);
 setInterval(() => applyPhase(false), 60000);
+
+/* ========== 玩具小铺 ========== */
+const TOYS = [
+  { id: "yarn", emoji: "🧶", name: "毛线球", cost: 30 },
+  { id: "bear", emoji: "🧸", name: "玩偶小熊", cost: 60 },
+  { id: "box", emoji: "📦", name: "神秘纸箱", cost: 100 }
+];
+function renderToys() {
+  const holder = $("toy-line");
+  holder.textContent = "";
+  for (const id of state.toys) {
+    const toy = TOYS.find((t) => t.id === id);
+    if (!toy) continue;
+    const s = document.createElement("span");
+    s.className = "toy-prop";
+    s.textContent = toy.emoji;
+    holder.appendChild(s);
+  }
+}
+function renderShop() {
+  const shop = $("shop");
+  shop.textContent = "";
+  for (const toy of TOYS) {
+    const owned = state.toys.includes(toy.id);
+    const btn = document.createElement("button");
+    btn.className = "shop-item" + (owned ? " owned" : "");
+    const emoji = document.createElement("span");
+    emoji.className = "toy-emoji";
+    emoji.textContent = toy.emoji;
+    const name = document.createElement("span");
+    name.textContent = toy.name;
+    const cost = document.createElement("small");
+    cost.textContent = owned ? "已拥有" : `🐟 ${toy.cost}`;
+    btn.append(emoji, name, cost);
+    btn.disabled = owned || state.fish < toy.cost;
+    btn.addEventListener("click", () => buyToy(toy));
+    shop.appendChild(btn);
+  }
+  renderToys();
+}
+function buyToy(toy) {
+  if (state.toys.includes(toy.id) || state.fish < toy.cost) return;
+  state.fish -= toy.cost;
+  state.toys.push(toy.id);
+  state.mood = clamp(state.mood + 20);
+  state.love += 3;
+  setCatState("happy", 2200);
+  floatEmoji(toy.emoji);
+  say(`${toy.name}到货！${state.name}兴奋地扑了上去。`);
+  renderShop(); render(); save();
+}
+
+/* ========== 成就图鉴 ========== */
+const ACHS = [
+  { id: "meet", name: "初次见面", desc: "和猫见面" },
+  { id: "pet50", name: "摸头狂魔", desc: "摸头 50 次" },
+  { id: "feed20", name: "合格铲屎官", desc: "喂食 20 次" },
+  { id: "longaway", name: "不离不弃", desc: "离开一整夜后回来" },
+  { id: "nightowl", name: "夜猫子", desc: "凌晨还在陪它" },
+  { id: "maxlove", name: "形影不离", desc: "达到 Lv.5" }
+];
+function renderAch() {
+  const list = $("ach-list");
+  list.textContent = "";
+  for (const a of ACHS) {
+    const got = state.ach.includes(a.id);
+    const li = document.createElement("li");
+    if (got) li.className = "got";
+    li.innerHTML = `<span>${got ? "🔓" : "🔒"}</span><b>${a.name}</b><em>${a.desc}</em>`;
+    list.appendChild(li);
+  }
+}
+function checkAch() {
+  const done = {
+    meet: true,
+    pet50: state.stats.pet >= 50,
+    feed20: state.stats.feed >= 20,
+    longaway: state.flags.longaway === true,
+    nightowl: state.flags.nightowl === true,
+    maxlove: levelName() === "Lv.5 形影不离"
+  };
+  let changed = false;
+  for (const a of ACHS) {
+    if (done[a.id] && !state.ach.includes(a.id)) {
+      state.ach.push(a.id);
+      toast(`🏅 成就解锁：${a.name}`);
+      floatEmoji("🏅");
+      changed = true;
+    }
+  }
+  if (changed) save();
+  renderAch();
+}
+
+function toast(text) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+/* ========== 猫咪命名 ========== */
+function renderName() {
+  $("cat-name").textContent = `🐱 ${state.name} ✏️`;
+}
+$("cat-name").addEventListener("click", () => {
+  const name = prompt("给猫起个名字：", state.name);
+  if (name && name.trim()) {
+    state.name = name.trim().slice(0, 8);
+    renderName();
+    say(`以后就叫「${state.name}」啦！`);
+    save();
+  }
+});
 
 /* ========== 启动 ========== */
 const isReturning = load();
