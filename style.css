@@ -1,0 +1,139 @@
+/* ============ 基础 ============ */
+:root {
+  --bg: #faf3e8;
+  --card: #ffffff;
+  --ink: #4a3f35;
+  --ink-soft: #8a7a6a;
+  --accent: #ff9f6b;
+  --accent-deep: #f2794a;
+  --fur: #f6a44b;
+  --fur-belly: #ffe0b8;
+  --pink: #ff9db0;
+  --radius: 18px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: radial-gradient(1200px 600px at 50% -10%, #fff7ea 0%, var(--bg) 60%);
+  color: var(--ink);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 24px 16px 48px;
+}
+.app { width: 100%; max-width: 660px; display: flex; flex-direction: column; gap: 16px; }
+
+/* ============ 顶部与卡片 ============ */
+header.top { display: flex; align-items: center; justify-content: space-between; }
+.title { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+.title small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-soft); letter-spacing: 2px; margin-top: 2px; }
+.fish-badge {
+  background: var(--card); border-radius: 999px; padding: 10px 18px;
+  font-weight: 700; box-shadow: 0 6px 18px rgba(90, 60, 30, 0.08);
+  display: flex; align-items: center; gap: 8px;
+}
+.fish-badge .num { font-size: 20px; color: var(--accent-deep); min-width: 52px; text-align: right; }
+.card {
+  background: var(--card); border-radius: var(--radius); padding: 18px 20px;
+  box-shadow: 0 10px 28px rgba(90, 60, 30, 0.08);
+}
+
+/* 状态条 */
+.stat { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.stat .label { width: 62px; font-size: 14px; color: var(--ink-soft); }
+.bar { flex: 1; height: 14px; border-radius: 999px; background: #f1e7d8; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 50%; border-radius: 999px; transition: width 0.6s ease; }
+.bar .fill-fed { background: linear-gradient(90deg, #f2c14e, var(--accent)); }
+.bar .fill-mood { background: linear-gradient(90deg, var(--accent), var(--pink)); }
+.stat .value { width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ink-soft); }
+.level-row { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.level-row .lv { font-weight: 700; }
+.level-row .love { font-size: 12px; color: var(--ink-soft); }
+
+/* ============ 舞台 ============ */
+.stage {
+  position: relative; height: 330px; border-radius: var(--radius); overflow: hidden;
+  background: linear-gradient(180deg, #fff2dd 0%, #ffe8c9 100%);
+  display: flex; align-items: flex-end; justify-content: center;
+  box-shadow: inset 0 -30px 40px rgba(210, 150, 80, 0.12);
+}
+.stage .floor {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 64px;
+  background: #f6d9ae; border-top: 3px solid #e7bf8c;
+}
+.window {
+  position: absolute; top: 22px; right: 26px; width: 92px; height: 92px;
+  background: linear-gradient(180deg, #bfe6ff, #e7f5ff);
+  border: 6px solid #fff; border-radius: 14px;
+  box-shadow: 0 8px 16px rgba(90, 60, 30, 0.12);
+}
+.bubble {
+  position: absolute; top: 26px; left: 26px; max-width: 250px; z-index: 3;
+  background: #fff; border-radius: 16px; padding: 12px 16px;
+  font-size: 14px; line-height: 1.6;
+  box-shadow: 0 10px 24px rgba(90, 60, 30, 0.12);
+}
+.bubble::after {
+  content: ""; position: absolute; left: 30px; bottom: -10px;
+  border: 10px solid transparent; border-top-color: #fff; border-bottom: 0;
+}
+/* ============ 操作与日志 ============ */
+.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+button.act {
+  border: 0; border-radius: 16px; padding: 16px 10px;
+  font-size: 16px; font-weight: 700; font-family: inherit;
+  background: var(--accent); color: #fff; cursor: pointer;
+  box-shadow: 0 8px 18px rgba(242, 121, 74, 0.28);
+  transition: transform 0.12s ease, filter 0.2s ease;
+}
+button.act small { display: block; font-size: 11px; font-weight: 400; opacity: 0.85; margin-top: 4px; }
+button.act:hover { transform: translateY(-2px); filter: brightness(1.05); }
+button.act:active { transform: translateY(1px) scale(0.98); }
+button.act.secondary { background: #fff; color: var(--accent-deep); box-shadow: 0 8px 18px rgba(90, 60, 30, 0.1); }
+button.act:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.log { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.log li { font-size: 13px; color: var(--ink-soft); display: flex; gap: 10px; line-height: 1.6; }
+.log li time { flex: none; color: #c3b29c; font-variant-numeric: tabular-nums; }
+footer.tiny { text-align: center; font-size: 12px; color: #bfae99; }
+footer.tiny a { color: #bfae99; cursor: pointer; text-decoration: underline; }
+
+/* ============ 猫 ============ */
+.cat-wrap { position: relative; width: 250px; margin-bottom: 24px; z-index: 2; cursor: pointer; }
+svg.cat { width: 100%; display: block; overflow: visible; }
+svg.cat .fur { fill: var(--fur); }
+svg.cat .belly { fill: var(--fur-belly); }
+svg.cat .pink { fill: var(--pink); }
+svg.cat .dark { fill: #3a2e28; }
+svg.cat .line { fill: none; stroke: #3a2e28; stroke-width: 4; stroke-linecap: round; }
+svg.cat .whisker { fill: none; stroke: #e0cbae; stroke-width: 3; stroke-linecap: round; }
+svg.cat .tail { fill: none; stroke: var(--fur); stroke-width: 18; stroke-linecap: round; }
+
+.cat-body-group, #tail, #cat-head { transform-box: view-box; }
+.cat-body-group { transform-origin: 110px 196px; animation: breathe 3.2s ease-in-out infinite; }
+#tail { transform-origin: 150px 168px; animation: tail-sway 3s ease-in-out infinite alternate; }
+#cat-head { transform-origin: 110px 130px; animation: head-sway 4.5s ease-in-out infinite alternate; }
+
+/* 表情切换 */
+.eyes-happy, .blush, .fish-prop { display: none; }
+svg.cat.happy .eyes-normal { display: none; }
+svg.cat.happy .eyes-happy, svg.cat.happy .blush { display: block; }
+svg.cat.eating #cat-head { animation: chew 0.55s ease-in-out infinite; }
+svg.cat.eating .fish-prop { display: block; }
+svg.cat.miss #cat-head { transform: rotate(-6deg); }
+svg.cat.angry #tail { animation-duration: 0.8s; }
+
+.floaty {
+  position: absolute; font-size: 24px; pointer-events: none; z-index: 4;
+  animation: float-up 1.4s ease-out forwards;
+}
+
+@keyframes breathe { from { transform: scaleY(1); } to { transform: scaleY(1.025); } }
+@keyframes tail-sway { from { transform: rotate(-8deg); } to { transform: rotate(10deg); } }
+@keyframes head-sway { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+@keyframes chew { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(0) scale(0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-90px) scale(1.2) rotate(12deg); }
+}

@@ -1,0 +1,203 @@
+"use strict";
+
+/* ========== 基础工具 ========== */
+const $ = (id) => document.getElementById(id);
+const clamp = (v) => Math.max(0, Math.min(100, v));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+function fmtDur(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return "不到 1 分钟";
+  const h = Math.floor(m / 60);
+  return h > 0 ? `${h} 小时 ${m % 60} 分` : `${m} 分钟`;
+}
+function nowHM() {
+  return new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+}
+
+/* ========== 游戏状态 ========== */
+const SAVE_KEY = "tab-cat-save-v1";
+const TICK_MS = 5000;
+const state = {
+  fed: 80,      // 饱食度 0~100
+  mood: 90,     // 心情 0~100
+  love: 0,      // 亲密度（只增不减）
+  fish: 20,     // 小鱼干
+  lastSeen: Date.now(),
+  name: "橘座"
+};
+
+/* ========== 台词库 ========== */
+const PURR = ["呼噜呼噜……", "喵呜~", "蹭蹭你。", "尾巴摇得好开心。"];
+const EAT = ["啊呜，真香！", "这条鱼不错喵。", "吃饱才有力气拆家。"];
+const PLAY = ["抓住逗猫棒啦！", "再来一次喵！", "本喵的反应速度天下第一。"];
+const LONELY = ["喵……理理我嘛。", "好无聊，逗猫棒呢？", "你是不是忘了这里有一只猫？"];
+const HUNGRY = ["肚子好饿……小鱼干呢？🐟", "饿到能吃下一头牛（才怪）。", "再不喂我，我就咬数据线！"];
+
+/* ========== 反馈 ========== */
+function say(text) {
+  $("bubble").textContent = text;
+  const li = document.createElement("li");
+  const time = document.createElement("time");
+  time.textContent = nowHM();
+  const span = document.createElement("span");
+  span.textContent = text;
+  li.append(time, span);
+  $("log").prepend(li);
+  while ($("log").children.length > 6) $("log").lastChild.remove();
+}
+
+function floatEmoji(emoji) {
+  const el = document.createElement("div");
+  el.className = "floaty";
+  el.textContent = emoji;
+  el.style.left = 35 + Math.random() * 35 + "%";
+  el.style.bottom = 42 + Math.random() * 12 + "%";
+  $("stage").appendChild(el);
+  setTimeout(() => el.remove(), 1400);
+}
+
+let catTimer = null;
+function setCatState(cls, durationMs) {
+  const cat = $("cat");
+  cat.classList.remove("happy", "eating", "miss", "angry");
+  if (cls) cat.classList.add(cls);
+  clearTimeout(catTimer);
+  if (cls && durationMs) catTimer = setTimeout(() => cat.classList.remove(cls), durationMs);
+}
+
+/* ========== 渲染 ========== */
+const LEVELS = [
+  [0, "Lv.1 初来乍到"], [30, "Lv.2 有点熟了"], [80, "Lv.3 橘猫室友"],
+  [160, "Lv.4 心有灵犀"], [300, "Lv.5 形影不离"]
+];
+function levelName() {
+  let name = LEVELS[0][1];
+  for (const [need, text] of LEVELS) if (state.love >= need) name = text;
+  return name;
+}
+function render() {
+  $("bar-fed").style.width = state.fed + "%";
+  $("bar-mood").style.width = state.mood + "%";
+  $("val-fed").textContent = Math.round(state.fed);
+  $("val-mood").textContent = Math.round(state.mood);
+  $("fish").textContent = Math.floor(state.fish);
+  $("love").textContent = Math.round(state.love);
+  $("level").textContent = levelName();
+  $("btn-feed").disabled = state.fish < 5;
+}
+
+/* ========== 互动 ========== */
+const lastAct = { pet: 0, play: 0 };
+function actOK(key, gapMs) {
+  if (Date.now() - lastAct[key] < gapMs) return false;
+  lastAct[key] = Date.now();
+  return true;
+}
+
+$("btn-pet").addEventListener("click", () => {
+  if (!actOK("pet", 500)) return;
+  state.mood = clamp(state.mood + 8);
+  state.love += 1;
+  floatEmoji("❤️");
+  say(pick(PURR));
+  render(); save();
+});
+
+$("btn-feed").addEventListener("click", () => {
+  if (state.fish < 5) return;
+  state.fish -= 5;
+  state.fed = clamp(state.fed + 25);
+  state.mood = clamp(state.mood + 5);
+  state.love += 1;
+  setCatState("eating", 2200);
+  floatEmoji("🐟");
+  say(pick(EAT));
+  render(); save();
+});
+
+$("btn-play").addEventListener("click", () => {
+  if (!actOK("play", 1200)) return;
+  state.mood = clamp(state.mood + 15);
+  state.fed = clamp(state.fed - 4);
+  state.love += 2;
+  setCatState("happy", 1800);
+  floatEmoji("✨");
+  say(pick(PLAY));
+  render(); save();
+});
+
+$("btn-reset").addEventListener("click", () => {
+  if (confirm("确定重置存档吗？猫会忘记和你的一切。")) {
+    localStorage.removeItem(SAVE_KEY);
+    location.reload();
+  }
+});
+
+/* ========== 存档与离线结算 ========== */
+function save() {
+  state.lastSeen = Date.now();
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    Object.assign(state, JSON.parse(raw));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+function settleOffline() {
+  const awayMs = Math.min(Date.now() - state.lastSeen, 8 * 3600 * 1000);
+  if (awayMs < 30000) return false;
+  const awayMin = awayMs / 60000;
+  state.fish += awayMin * 0.35;
+  state.fed = clamp(state.fed - awayMin * 0.2);
+  state.mood = clamp(state.mood - awayMin * 0.15);
+  say(`你离开了 ${fmtDur(awayMs)}。这段时间，${state.name}一直趴在窗边等你。`);
+  setCatState("miss", 3000);
+  return true;
+}
+
+/* ========== 标签页切走 / 回来 ========== */
+const TITLE = "云养猫 · 标签页里住着一只猫";
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    document.title = "喵…（在等你）";
+  } else {
+    document.title = TITLE;
+    const awayMs = Date.now() - hiddenAt;
+    if (hiddenAt && awayMs > 15000) {
+      state.mood = clamp(state.mood - Math.min((awayMs / 60000) * 0.2, 10));
+      setCatState("miss", 2500);
+      floatEmoji("🥺");
+      say(`欢迎回来！你走了 ${fmtDur(awayMs)}，${state.name}想你了。`);
+      render(); save();
+    }
+  }
+});
+
+/* ========== 时间推进 ========== */
+function tick() {
+  state.fed = clamp(state.fed - 0.8);
+  state.mood = clamp(state.mood - (state.fed <= 25 ? 1.2 : 0.5));
+  if (!document.hidden) {
+    state.fish += 0.35;
+    state.love += 0.2;
+  }
+  if (state.fed <= 25 && Math.random() < 0.3) say(pick(HUNGRY));
+  else if (state.mood <= 25 && Math.random() < 0.25) say(pick(LONELY));
+  render(); save();
+}
+setInterval(tick, TICK_MS);
+
+/* ========== 启动 ========== */
+const isReturning = load();
+const hadOffline = settleOffline();
+render();
+if (!isReturning) say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
+else if (!hadOffline) say(`欢迎回来，${state.name}抬头看了你一眼。`);
