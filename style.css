@@ -283,3 +283,17 @@ svg.cat.petted #cat-look { transform: rotate(9deg); }
   12%, 82% { opacity: 1; transform: translate(-50%, 0); }
   100% { opacity: 0; transform: translate(-50%, -10px); }
 }
+
+/* ============ 老板键 ============ */
+.boss {
+  position: fixed; inset: 0; z-index: 99; overflow: auto;
+  background: #f2f2f2; font-family: "SimSun", "Songti SC", serif; color: #000;
+}
+.boss-doc {
+  max-width: 720px; margin: 24px auto; background: #fff; padding: 48px 56px;
+  line-height: 1.9; font-size: 15px;
+}
+.boss-doc h1 { text-align: center; font-size: 22px; margin-bottom: 24px; }
+.boss-doc h2 { font-size: 17px; margin: 18px 0 8px; }
+.boss-doc ol { padding-left: 24px; }
+.boss-doc .meta { color: #666; font-size: 13px; }

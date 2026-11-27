@@ -205,9 +205,9 @@ let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     hiddenAt = Date.now();
-    document.title = "喵…（在等你）";
+    applyTitle();
   } else {
-    document.title = TITLE;
+    applyTitle();
     const awayMs = Date.now() - hiddenAt;
     if (hiddenAt && awayMs > 15000) {
       state.mood = clamp(state.mood - Math.min((awayMs / 60000) * 0.2, 10));
@@ -420,6 +420,23 @@ $("cat-name").addEventListener("click", () => {
     say(`以后就叫「${state.name}」啦！`);
     save();
   }
+});
+
+/* ========== 老板键 ========== */
+const BOSS_TITLE = "Q4工作周报（第 48 周）- WPS 文字";
+let bossOn = false;
+function applyTitle() {
+  if (bossOn) document.title = BOSS_TITLE;
+  else if (document.hidden) document.title = "喵…（在等你）";
+  else document.title = TITLE;
+}
+function toggleBoss() {
+  bossOn = !bossOn;
+  $("boss").hidden = !bossOn;
+  applyTitle();
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" || e.key.toLowerCase() === "b") toggleBoss();
 });
 
 /* ========== 启动 ========== */
