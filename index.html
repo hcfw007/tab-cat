@@ -40,9 +40,10 @@
             <path class="tail" id="tail" d="M150 168 C 190 168, 198 116, 168 102" />
             <ellipse class="fur" cx="110" cy="152" rx="62" ry="48" />
             <ellipse class="belly" cx="110" cy="168" rx="36" ry="28" />
-            <ellipse class="fur" cx="82" cy="192" rx="19" ry="12" />
-            <ellipse class="fur" cx="138" cy="192" rx="19" ry="12" />
+            <ellipse class="fur paw paw-l" cx="82" cy="192" rx="19" ry="12" />
+            <ellipse class="fur paw paw-r" cx="138" cy="192" rx="19" ry="12" />
           </g>
+          <g id="cat-look">
           <g id="cat-head">
             <polygon class="fur" points="62,62 72,18 104,50" />
             <polygon class="fur" points="158,62 148,18 116,50" />
@@ -50,10 +51,16 @@
             <polygon class="pink" points="150,56 143,30 126,48" />
             <ellipse class="fur" cx="110" cy="92" rx="55" ry="48" />
             <g class="eyes-normal">
-              <ellipse class="dark" cx="88" cy="92" rx="9" ry="12" />
-              <ellipse class="dark" cx="132" cy="92" rx="9" ry="12" />
-              <circle cx="91" cy="88" r="3" fill="#fff" />
-              <circle cx="135" cy="88" r="3" fill="#fff" />
+              <g class="eye">
+                <ellipse class="eyeball" cx="88" cy="92" rx="11" ry="13" />
+                <ellipse class="pupil" cx="88" cy="92" rx="6" ry="10" />
+                <circle class="glint" cx="91" cy="88" r="2.5" />
+              </g>
+              <g class="eye">
+                <ellipse class="eyeball" cx="132" cy="92" rx="11" ry="13" />
+                <ellipse class="pupil" cx="132" cy="92" rx="6" ry="10" />
+                <circle class="glint" cx="135" cy="88" r="2.5" />
+              </g>
             </g>
             <g class="eyes-happy line">
               <path d="M78 94 q10 -13 20 0" />
@@ -63,11 +70,13 @@
             <ellipse class="blush pink" cx="150" cy="112" rx="11" ry="7" opacity="0.55" />
             <polygon class="pink" points="105,102 115,102 110,109" />
             <path class="line" d="M96 112 q7 7 14 0 M110 112 q7 7 14 0" />
+            <ellipse class="mouth-open pink" cx="110" cy="118" rx="9" ry="11" />
             <g class="whisker">
               <path d="M28 102 L66 106 M28 116 L66 114" />
               <path d="M154 106 L192 102 M154 114 L192 116" />
             </g>
             <text class="fish-prop" x="150" y="130" font-size="26">🐟</text>
+          </g>
           </g>
         </svg>
       </div>

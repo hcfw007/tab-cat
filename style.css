@@ -120,7 +120,7 @@ svg.cat.happy .eyes-normal { display: none; }
 svg.cat.happy .eyes-happy, svg.cat.happy .blush { display: block; }
 svg.cat.eating #cat-head { animation: chew 0.55s ease-in-out infinite; }
 svg.cat.eating .fish-prop { display: block; }
-svg.cat.miss #cat-head { transform: rotate(-6deg); }
+svg.cat.miss #cat-look { transform: rotate(-6deg); }
 svg.cat.angry #tail { animation-duration: 0.8s; }
 
 .floaty {
@@ -136,4 +136,50 @@ svg.cat.angry #tail { animation-duration: 0.8s; }
   0% { opacity: 0; transform: translateY(0) scale(0.6); }
   20% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-90px) scale(1.2) rotate(12deg); }
+}
+
+/* ============ 眼睛与视线 ============ */
+.eyes-normal .eye { transform-box: fill-box; transform-origin: center; transition: transform 0.12s ease; }
+svg.cat .eyeball { fill: #fff; stroke: #3a2e28; stroke-width: 2.5; }
+svg.cat .pupil { fill: #3a2e28; transition: transform 0.25s ease; }
+svg.cat .glint { fill: #fff; }
+svg.cat.blink .eye { transform: scaleY(0.08); }
+#cat-look { transform: rotate(var(--gaze-rot, 0deg)); transform-box: view-box; transform-origin: 110px 130px; transition: transform 0.35s ease; }
+
+/* ============ 随机小动作 ============ */
+.mouth-open { display: none; }
+svg.cat.act-yawn .mouth-open { display: block; }
+svg.cat.act-yawn #cat-head { animation: yawn 1.6s ease; }
+svg.cat.act-stretch .cat-body-group { animation: stretch 2.2s ease; }
+svg.cat.act-stretch #cat-head { animation: stretch-head 2.2s ease; }
+svg.cat.act-knead .paw-l { animation: knead 0.45s ease-in-out infinite; }
+svg.cat.act-knead .paw-r { animation: knead 0.45s ease-in-out infinite reverse; }
+svg.cat.act-look #cat-head { animation: look-around 2.6s ease; }
+svg.cat.act-flick #tail { animation: tail-flick 0.5s ease 3; }
+
+@keyframes yawn {
+  0%, 100% { transform: rotate(0); }
+  30%, 70% { transform: rotate(-8deg) translateY(3px); }
+}
+@keyframes stretch {
+  0%, 100% { transform: scaleY(1); }
+  40%, 70% { transform: scaleY(0.92) scaleX(1.05); }
+}
+@keyframes stretch-head {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  40%, 70% { transform: translateY(12px) rotate(6deg); }
+}
+@keyframes knead {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes look-around {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-10deg); }
+  55% { transform: rotate(9deg); }
+  80% { transform: rotate(-4deg); }
+}
+@keyframes tail-flick {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(16deg); }
 }

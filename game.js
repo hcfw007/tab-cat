@@ -60,7 +60,7 @@ function floatEmoji(emoji) {
 let catTimer = null;
 function setCatState(cls, durationMs) {
   const cat = $("cat");
-  cat.classList.remove("happy", "eating", "miss", "angry");
+  cat.classList.remove("happy", "eating", "miss", "angry", "act-yawn", "act-stretch", "act-knead", "act-look", "act-flick");
   if (cls) cat.classList.add(cls);
   clearTimeout(catTimer);
   if (cls && durationMs) catTimer = setTimeout(() => cat.classList.remove(cls), durationMs);
@@ -194,6 +194,52 @@ function tick() {
   render(); save();
 }
 setInterval(tick, TICK_MS);
+
+/* ========== 眨眼与视线跟随 ========== */
+function scheduleBlink() {
+  setTimeout(() => {
+    const cat = $("cat");
+    cat.classList.add("blink");
+    setTimeout(() => cat.classList.remove("blink"), 160);
+    scheduleBlink();
+  }, 2500 + Math.random() * 4000);
+}
+scheduleBlink();
+
+function updateGaze(e) {
+  const rect = $("cat").getBoundingClientRect();
+  if (!rect.width) return;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height * 0.42;
+  const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 260));
+  const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 220));
+  for (const p of document.querySelectorAll(".pupil")) {
+    p.style.transform = `translate(${dx * 5}px, ${dy * 4}px)`;
+  }
+  $("cat-look").style.setProperty("--gaze-rot", `${dx * 4}deg`);
+}
+document.addEventListener("mousemove", updateGaze);
+
+/* ========== 随机小动作 ========== */
+const IDLE_ACTS = [
+  { cls: "act-yawn", ms: 1800 },
+  { cls: "act-stretch", ms: 2300 },
+  { cls: "act-knead", ms: 3000 },
+  { cls: "act-look", ms: 2700 },
+  { cls: "act-flick", ms: 1700 }
+];
+function scheduleIdle() {
+  setTimeout(() => {
+    const cat = $("cat");
+    const act = pick(IDLE_ACTS);
+    cat.classList.add(act.cls);
+    setTimeout(() => {
+      cat.classList.remove(act.cls);
+      scheduleIdle();
+    }, act.ms);
+  }, 7000 + Math.random() * 9000);
+}
+scheduleIdle();
 
 /* ========== 启动 ========== */
 const isReturning = load();
