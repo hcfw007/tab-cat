@@ -29,6 +29,8 @@ const state = {
   muted: false,
   weather: "clear",
   weatherUntil: 0,
+  coat: "orange",
+  coats: ["orange"],
   stats: { pet: 0, feed: 0, play: 0 },
   toys: [],
   ach: [],
@@ -265,6 +267,7 @@ function render() {
   lastLevel = lv;
   renderName();
   renderShop();
+  renderCoats();
   checkAch();
 }
 
@@ -347,6 +350,10 @@ function load() {
     state.ballX = Number.isFinite(data.ballX) ? data.ballX : 200;
     if (!WEATHERS.includes(state.weather)) state.weather = "clear";
     if (!Number.isFinite(state.weatherUntil)) state.weatherUntil = 0;
+    const coatIds = COATS.map((c) => c.id);
+    state.coats = Array.isArray(data.coats) ? [...new Set(data.coats.filter((id) => coatIds.includes(id)))] : [];
+    if (!state.coats.includes("orange")) state.coats.unshift("orange");
+    if (typeof state.coat !== "string" || !state.coats.includes(state.coat)) state.coat = "orange";
     return true;
   } catch (e) {
     return false;
@@ -811,6 +818,54 @@ function buyToy(toy) {
   renderShop(); render(); save();
 }
 
+/* ========== 毛色工坊 ========== */
+const COATS = [
+  { id: "orange", name: "橘猫", cost: 0, swatch: "#f6a44b" },
+  { id: "black", name: "黑猫", cost: 120, swatch: "#4a4458" },
+  { id: "white", name: "白猫", cost: 120, swatch: "#f4f1ec" },
+  { id: "blue", name: "蓝猫", cost: 160, swatch: "#8fa3bf" },
+  { id: "calico", name: "三花", cost: 200, swatch: "linear-gradient(135deg, #f6a44b 50%, #fff 50%)" }
+];
+function renderCoats() {
+  const box = $("coats");
+  box.textContent = "";
+  for (const c of COATS) {
+    const owned = state.coats.includes(c.id);
+    const btn = document.createElement("button");
+    btn.className = "coat-item" + (state.coat === c.id ? " on" : "");
+    const dot = document.createElement("span");
+    dot.className = "swatch";
+    dot.style.background = c.swatch;
+    const name = document.createElement("span");
+    name.textContent = c.name;
+    const cost = document.createElement("small");
+    cost.textContent = state.coat === c.id ? "穿着中" : owned ? "已拥有" : `🐟 ${c.cost}`;
+    btn.append(dot, name, cost);
+    btn.disabled = state.coat === c.id || (!owned && state.fish < c.cost);
+    btn.addEventListener("click", () => pickCoat(c));
+    box.appendChild(btn);
+  }
+}
+function pickCoat(c) {
+  const owned = state.coats.includes(c.id);
+  if (!owned) {
+    if (state.fish < c.cost) return;
+    state.fish -= c.cost;
+    state.coats.push(c.id);
+    playSound("chime");
+    floatEmoji("🎨");
+    say(`新毛色「${c.name}」到手！`);
+  } else {
+    playSound("meow");
+    say(`换上「${c.name}」皮肤。`);
+  }
+  state.coat = c.id;
+  $("cat").dataset.coat = c.id;
+  setCatState("happy", 1200);
+  renderCoats();
+  render(); save();
+}
+
 /* ========== 成就图鉴 ========== */
 const ACHS = [
   { id: "meet", name: "初次见面", desc: "和猫见面" },
@@ -898,6 +953,7 @@ clampBall();
 const hadOffline = settleOffline();
 render();
 renderMute();
+$("cat").dataset.coat = state.coat;
 if (!state.weatherUntil) state.weatherUntil = nextWeatherAt();
 else if (Date.now() >= state.weatherUntil) rollWeather();
 applyWeather(true);

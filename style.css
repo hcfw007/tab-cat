@@ -326,6 +326,34 @@ svg.cat.petted #cat-look { transform: rotate(9deg); }
 .shop-item:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent); }
 .shop-item:disabled { opacity: 0.55; cursor: not-allowed; }
 .shop-item.owned { border-color: var(--accent); background: #fff2e4; }
+
+/* ============ 毛色工坊 ============ */
+.coats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.coat-item {
+  border: 2px solid #f1e7d8; background: #fffaf2; border-radius: 14px;
+  padding: 10px 4px; cursor: pointer; font-family: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 700; color: var(--ink);
+  transition: transform 0.12s ease, border-color 0.2s ease;
+}
+.coat-item .swatch {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.08);
+}
+.coat-item small { color: var(--ink-soft); font-weight: 400; }
+.coat-item.on { border-color: var(--accent); background: #fff2e4; }
+.coat-item:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent); }
+.coat-item:disabled { opacity: 0.55; cursor: not-allowed; }
+
+svg.cat[data-coat="black"] { --fur: #4a4458; --fur-belly: #6b647d; }
+svg.cat[data-coat="white"] { --fur: #f4f1ec; --fur-belly: #ffffff; }
+svg.cat[data-coat="blue"] { --fur: #8fa3bf; --fur-belly: #b9c7db; }
+svg.cat[data-coat="calico"] { --fur: #f6a44b; --fur-belly: #fff6ec; }
+svg.cat .patch { display: none; }
+svg.cat[data-coat="calico"] .patch { display: block; fill: #fff; }
+svg.cat[data-coat="calico"] .patch.p-dark { fill: #4a4458; }
+svg.cat[data-coat="black"] .line { stroke: #f4e9dc; }
+svg.cat[data-coat="white"] { filter: drop-shadow(0 0 1.5px rgba(120, 90, 60, 0.55)); }
 .ach-list { list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .ach-list li {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px;
