@@ -11,6 +11,7 @@ $("cat").dataset.coat = state.coat;
 if (!state.weatherUntil) state.weatherUntil = nextWeatherAt();
 else if (Date.now() >= state.weatherUntil) rollWeather();
 applyWeather(true);
+scheduleVisitor(true);
 $("stage").dataset.spot = spot;
 $("cat-wrap").style.transform = spotTransform("floor");
 if (!isReturning) {

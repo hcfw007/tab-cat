@@ -374,6 +374,20 @@ svg.cat[data-coat="white"] { filter: drop-shadow(0 0 1.5px rgba(120, 90, 60, 0.5
 .diary time { flex: none; color: #c3b29c; font-variant-numeric: tabular-nums; width: 78px; }
 .diary span { color: var(--ink); }
 
+/* ============ 猫友来访 ============ */
+.visitor {
+  position: absolute; right: 22px; top: -30px; width: 84px;
+  z-index: 1; cursor: pointer;
+  filter: drop-shadow(0 4px 6px rgba(60, 60, 90, 0.3));
+}
+.visitor[hidden] { display: none; }
+.visitor.peek { animation: peek-bob 1.6s ease-in-out infinite; }
+.visitor:hover { filter: drop-shadow(0 6px 8px rgba(60, 60, 90, 0.4)) brightness(1.05); }
+@keyframes peek-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(5px) rotate(2deg); }
+}
+
 /* ============ 猫名片 ============ */
 .card-modal {
   position: fixed; inset: 0; z-index: 60;

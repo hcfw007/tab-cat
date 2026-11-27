@@ -189,6 +189,7 @@ const ACHS = [
   { id: "nightowl", name: "夜猫子", desc: "凌晨还在陪它" },
   { id: "hug10", name: "抱抱狂魔", desc: "抱抱 10 次" },
   { id: "konami", name: "彩蛋猎人", desc: "发现神秘代码" },
+  { id: "visits10", name: "邻里之光", desc: "猫友来访 10 次" },
   { id: "maxlove", name: "形影不离", desc: "达到 Lv.5" }
 ];
 function renderAch() {
@@ -211,6 +212,7 @@ function checkAch() {
     nightowl: state.flags.nightowl === true,
     hug10: state.stats.hug >= 10,
     konami: state.flags.konami === true,
+    visits10: (state.flags.visits || 0) >= 10,
     maxlove: levelName() === "Lv.5 形影不离"
   };
   let changed = false;
@@ -279,6 +281,51 @@ function renderDiary() {
   $("stat-feed").textContent = state.stats.feed;
   $("stat-play").textContent = state.stats.play;
 }
+
+/* ========== 猫友来访 ========== */
+let visitorTimer = null;
+let visitorLeave = null;
+function setVisitorVisible(on) {
+  $("visitor").toggleAttribute("hidden", !on);
+}
+function scheduleVisitor(firstDelay) {
+  clearTimeout(visitorTimer);
+  const wait = firstDelay ? 2 + Math.random() * 2 : 20 + Math.random() * 20;
+  visitorTimer = setTimeout(showVisitor, wait * 60000);
+}
+function showVisitor() {
+  if (playMode || bossOn || document.hidden) {
+    visitorTimer = setTimeout(showVisitor, 60000);
+    return;
+  }
+  setVisitorVisible(true);
+  $("visitor").classList.add("peek");
+  say("窗外有只猫在探头探脑……");
+  clearTimeout(visitorLeave);
+  visitorLeave = setTimeout(hideVisitor, 45000);
+}
+function hideVisitor() {
+  setVisitorVisible(false);
+  $("visitor").classList.remove("peek");
+  scheduleVisitor(false);
+}
+$("visitor").addEventListener("click", () => {
+  if ($("visitor").hasAttribute("hidden") || playMode || bossOn) return;
+  const gift = 5 + Math.floor(Math.random() * 11);
+  state.fish += gift;
+  state.flags.visits = (state.flags.visits || 0) + 1;
+  state.mood = clamp(state.mood + 8);
+  playSound("meow");
+  setCatState("happy", 1500);
+  floatEmoji("💛");
+  say(`猫友蹭了蹭${state.name}，留下了 ${gift} 条小鱼干！`);
+  if ([1, 10, 50].includes(state.flags.visits)) {
+    logDiary(`猫友第 ${state.flags.visits} 次来访，收获满满`);
+  }
+  clearTimeout(visitorLeave);
+  hideVisitor();
+  render(); save();
+});
 
 /* ========== 猫名片 ========== */
 // 注意：此表与 COATS[].swatch、style.css 的 svg.cat[data-coat] 变量三处同步维护
