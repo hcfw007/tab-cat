@@ -38,7 +38,6 @@ const state = {
 /* ========== 台词库 ========== */
 const PURR = ["呼噜呼噜……", "喵呜~", "蹭蹭你。", "尾巴摇得好开心。"];
 const EAT = ["啊呜，真香！", "这条鱼不错喵。", "吃饱才有力气拆家。"];
-const PLAY = ["抓住逗猫棒啦！", "再来一次喵！", "本喵的反应速度天下第一。"];
 const LONELY = ["喵……理理我嘛。", "好无聊，逗猫棒呢？", "你是不是忘了这里有一只猫？"];
 const HUNGRY = ["肚子好饿……小鱼干呢？🐟", "饿到能吃下一头牛（才怪）。", "再不喂我，我就咬数据线！"];
 
@@ -270,7 +269,7 @@ function render() {
 }
 
 /* ========== 互动 ========== */
-const lastAct = { pet: 0, play: 0, ball: 0 };
+const lastAct = { pet: 0, ball: 0 };
 function actOK(key, gapMs) {
   if (Date.now() - lastAct[key] < gapMs) return false;
   lastAct[key] = Date.now();
@@ -321,18 +320,7 @@ $("btn-feed").addEventListener("click", () => {
   render(); save();
 });
 
-$("btn-play").addEventListener("click", () => {
-  if (!actOK("play", 1200)) return;
-  state.mood = clamp(state.mood + 15);
-  state.fed = clamp(state.fed - 4);
-  state.love += 2;
-  state.stats.play += 1;
-  setCatState("happy", 1800);
-  playSound("meow");
-  floatEmoji("✨");
-  say(pick(PLAY));
-  render(); save();
-});
+$("btn-play").addEventListener("click", startPlay);
 
 $("btn-reset").addEventListener("click", () => {
   if (confirm("确定重置存档吗？猫会忘记和你的一切。")) {
@@ -500,7 +488,7 @@ const IDLE_ACTS = [
 ];
 function scheduleIdle() {
   setTimeout(() => {
-    if (spot === "floor" && state.toys.includes("yarn") && !$("cat").classList.contains("eating") && Math.random() < 0.3) {
+    if (spot === "floor" && !playMode && state.toys.includes("yarn") && !$("cat").classList.contains("eating") && Math.random() < 0.3) {
       rollBall();
       chaseBall();
       scheduleIdle();
@@ -560,7 +548,7 @@ function rollBall() {
   applyBall();
 }
 function chaseBall() {
-  if (spot !== "floor" || !state.toys.includes("yarn")) return;
+  if (playMode || spot !== "floor" || !state.toys.includes("yarn")) return;
   $("cat-wrap").style.transform = spotTransform("floor");
   clearTimeout(chaseTimer);
   chaseTimer = setTimeout(() => {
@@ -577,6 +565,122 @@ $("ball").addEventListener("click", () => {
   say(fillLine(pick(ROLL_LINES), 0));
   if (!$("cat").classList.contains("eating")) setCatState("happy", 1200);
   chaseBall();
+});
+
+/* ========== 逗猫棒小游戏 ========== */
+const PLAY_MS = 15000;
+const PLAY_START = "逗猫棒时间！移动鼠标，让{name}追上羽毛。";
+let playMode = false;
+let playScore = 0;
+let featherX = 0;
+let featherY = 0;
+let playTimer = null;
+let chaseInterval = null;
+function featherTo(x, y) {
+  featherX = x;
+  featherY = y;
+  const f = $("feather");
+  f.style.setProperty("--fx", `${x}px`);
+  f.style.setProperty("--fy", `${y}px`);
+}
+function catCenter() {
+  const wrap = $("cat-wrap");
+  const wr = wrap.getBoundingClientRect();
+  const sr = $("stage").getBoundingClientRect();
+  return [wr.left - sr.left + wr.width / 2, wr.top - sr.top + wr.height / 2];
+}
+function randomFeatherPos(minDist) {
+  const SW = $("stage").clientWidth;
+  const SH = $("stage").clientHeight;
+  const [cx, cy] = catCenter();
+  let best = [30, SH * 0.25];
+  let bestD = -1;
+  for (let i = 0; i < 12; i++) {
+    const x = 30 + Math.random() * Math.max(30, SW - 90);
+    const y = SH * (0.2 + Math.random() * 0.45);
+    const d = Math.hypot(x + 13 - cx, y + 13 - cy);
+    if (d >= minDist) return [x, y];
+    if (d > bestD) { bestD = d; best = [x, y]; }
+  }
+  return best;
+}
+let catchLock = 0;
+let catchBox = null;
+function startPlay() {
+  if (playMode) return;
+  if (spot !== "floor") setSpot("floor", true);
+  playMode = true;
+  playScore = 0;
+  catchLock = 0;
+  catchBox = null;
+  const f = $("feather");
+  f.hidden = false;
+  f.classList.add("on");
+  $("cat-wrap").classList.add("chasing");
+  $("stage").classList.add("playing");
+  featherTo(...randomFeatherPos(180));
+  say(fillLine(PLAY_START, 0));
+  playSound("meow");
+  clearInterval(chaseInterval);
+  clearTimeout(playTimer);
+  chaseInterval = setInterval(chaseStep, 120);
+  playTimer = setTimeout(endPlay, PLAY_MS);
+}
+function chaseStep() {
+  if (!playMode) return;
+  const wrap = $("cat-wrap");
+  // 定位用布局原点（transform 相对布局位置），判分用视觉中心（含 transform）
+  const lx = wrap.offsetLeft + wrap.offsetWidth / 2;
+  const ly = wrap.offsetTop + wrap.offsetHeight / 2;
+  const tx = featherX + 13;
+  const ty = featherY + 13;
+  wrap.style.transform = `translate(${tx - lx}px, ${Math.max(-70, Math.min(0, (ty - ly) * 0.5))}px) scale(1)`;
+  const [vx, vy] = catCenter();
+  const spread = catchBox ? Math.max(catchBox.x1 - catchBox.x0, catchBox.y1 - catchBox.y0) : 0;
+  if (Date.now() > catchLock && spread >= 70 && Math.hypot(tx - vx, ty - vy) < 58) {
+    catchLock = Date.now() + 450;
+    catchBox = null;
+    playScore += 1;
+    floatEmoji("✨");
+    playSound("meow");
+    featherTo(...randomFeatherPos(140));
+  }
+}
+function endPlay() {
+  if (!playMode) return;
+  playMode = false;
+  clearInterval(chaseInterval);
+  clearTimeout(playTimer);
+  const f = $("feather");
+  f.classList.remove("on");
+  f.hidden = true;
+  $("cat-wrap").classList.remove("chasing");
+  $("stage").classList.remove("playing");
+  const reward = Math.min(playScore, 15);
+  state.fish += reward;
+  state.love += Math.ceil(playScore / 2);
+  state.mood = clamp(state.mood + 12);
+  state.stats.play += 1;
+  setCatState("happy", 1500);
+  playSound("chime");
+  say(`抓到 ${playScore} 次！奖励 ${reward} 小鱼干 🐟`);
+  $("cat-wrap").style.transform = spotTransform("floor");
+  render(); save();
+}
+$("stage").addEventListener("pointermove", (e) => {
+  if (!playMode) return;
+  const rect = $("stage").getBoundingClientRect();
+  const x = Math.max(0, Math.min($("stage").clientWidth - 26, e.clientX - rect.left - 13));
+  const y = Math.max($("stage").clientHeight * 0.18, Math.min($("stage").clientHeight - 84, e.clientY - rect.top - 13));
+  if (!catchBox) {
+    catchBox = { x0: x, x1: x, y0: y, y1: y };
+  } else {
+    catchBox.x0 = Math.min(catchBox.x0, x);
+    catchBox.x1 = Math.max(catchBox.x1, x);
+    catchBox.y0 = Math.min(catchBox.y0, y);
+    catchBox.y1 = Math.max(catchBox.y1, y);
+  }
+  featherTo(x, y);
 });
 
 /* ========== 空间位置：窗台 / 地板 / 纸箱 ========== */
@@ -617,6 +721,7 @@ const SPOT_LINES = {
 let spot = "floor";
 let landTimer = null;
 function setSpot(next, quiet) {
+  if (playMode) return;
   if (next === spot) return;
   if (next === "box" && !state.toys.includes("box")) {
     say("还没有纸箱呢，去玩具小铺逛逛？");
@@ -642,6 +747,11 @@ $("zone-box").addEventListener("click", () => setSpot(spot === "box" ? "floor" :
 window.addEventListener("resize", () => {
   clampBall();
   applyBall();
+  if (playMode) {
+    featherTo(Math.min(featherX, $("stage").clientWidth - 26), featherY);
+    chaseStep();
+    return;
+  }
   $("cat-wrap").style.transform = spotTransform(spot);
 });
 
