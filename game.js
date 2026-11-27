@@ -38,6 +38,48 @@ const PLAY = ["抓住逗猫棒啦！", "再来一次喵！", "本喵的反应速
 const LONELY = ["喵……理理我嘛。", "好无聊，逗猫棒呢？", "你是不是忘了这里有一只猫？"];
 const HUNGRY = ["肚子好饿……小鱼干呢？🐟", "饿到能吃下一头牛（才怪）。", "再不喂我，我就咬数据线！"];
 
+/* ========== 等待文案（按离开时长分级随机） ========== */
+const AWAY_SHORT = [
+  "才 {dur} 就回来了？本喵勉为其难再理你一下。",
+  "你离开了 {dur}。{name}刚找了个舒服的姿势，就听到你回来了。",
+  "{dur} 不见，{name}的尾巴摇了一下——就一下。",
+  "趁你不在的 {dur}，{name}把你的笔从桌上推了下去。"
+];
+const AWAY_MID = [
+  "你离开了 {dur}。{name}在窗边趴了一会儿，又去门口转了一圈。",
+  "{dur} 里，{name}睡了三觉，每觉都梦到你（大概）。",
+  "你不在的 {dur}，{name}对着你的空椅子叫了两声。",
+  "{dur} 过去，猫粮碗见底，{name}开始思考猫生。"
+];
+const AWAY_LONG = [
+  "你离开了 {dur}。{name}一直趴在窗边等你。",
+  "整整 {dur}……{name}把你的拖鞋叼进了自己的窝。",
+  "你不在的 {dur}，{name}望着门口，望成了一座橘色的雕塑。",
+  "过了 {dur}，{name}已经学会自己开罐头了（并没有）。"
+];
+const BACK_LINES = [
+  "欢迎回来！你走了 {dur}，{name}想你了。",
+  "才 {dur} 不见，快摸摸本喵。",
+  "哼，去了 {dur} 这么久。……好吧，蹭蹭你。",
+  "{name}把这 {dur} 用来认真掉毛了，快收拾。"
+];
+const HELLO_LINES = [
+  "欢迎回来，{name}抬头看了你一眼。",
+  "{name}正在打盹，听到动静竖起了耳朵。",
+  "{name}甩了甩尾巴，给你让了个位置。"
+];
+function fillLine(tpl, awayMs) {
+  return tpl.replaceAll("{dur}", fmtDur(awayMs)).replaceAll("{name}", state.name);
+}
+function awayLine(awayMs) {
+  const min = awayMs / 60000;
+  const pool = min >= 480 ? AWAY_LONG : min >= 60 ? AWAY_MID : AWAY_SHORT;
+  return fillLine(pick(pool), awayMs);
+}
+function backLine(awayMs) {
+  return fillLine(pick(BACK_LINES), awayMs);
+}
+
 /* ========== 反馈 ========== */
 function say(text) {
   $("bubble").textContent = text;
@@ -194,7 +236,7 @@ function settleOffline() {
   state.fed = clamp(state.fed - awayMin * 0.2);
   state.mood = clamp(state.mood - awayMin * 0.15);
   if (awayMin >= 480) state.flags.longaway = true;
-  say(`你离开了 ${fmtDur(awayMs)}。这段时间，${state.name}一直趴在窗边等你。`);
+  say(awayLine(awayMs));
   setCatState("miss", 3000);
   return true;
 }
@@ -213,7 +255,7 @@ document.addEventListener("visibilitychange", () => {
       state.mood = clamp(state.mood - Math.min((awayMs / 60000) * 0.2, 10));
       setCatState("miss", 2500);
       floatEmoji("🥺");
-      say(`欢迎回来！你走了 ${fmtDur(awayMs)}，${state.name}想你了。`);
+      say(backLine(awayMs));
       render(); save();
     }
   }
@@ -444,7 +486,7 @@ const isReturning = load();
 const hadOffline = settleOffline();
 render();
 if (!isReturning) say(`一只叫「${state.name}」的橘猫住进了你的标签页。`);
-else if (!hadOffline) say(`欢迎回来，${state.name}抬头看了你一眼。`);
+else if (!hadOffline) say(fillLine(pick(HELLO_LINES), 0));
 
 /* ========== 升级庆祝与彩蛋 ========== */
 const COMBO = ["呼噜声震天响！", "再摸就要掉毛了啦。", "你是不是对谁都这样？……但我喜欢。"];
