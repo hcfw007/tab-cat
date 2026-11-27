@@ -367,6 +367,10 @@ function applyBall() {
   b.style.setProperty("--x", `${state.ballX}px`);
   b.style.setProperty("--r", `${ballRot}deg`);
 }
+function clampBall() {
+  const SW = $("stage").clientWidth;
+  state.ballX = Math.min(state.ballX, Math.max(40, SW - 90));
+}
 function rollBall() {
   const SW = $("stage").clientWidth;
   const from = state.ballX;
@@ -389,7 +393,7 @@ $("ball").addEventListener("click", () => {
   if (!actOK("ball", 400)) return;
   rollBall();
   say(fillLine(pick(ROLL_LINES), 0));
-  setCatState("happy", 1200);
+  if (!$("cat").classList.contains("eating")) setCatState("happy", 1200);
   chaseBall();
 });
 
@@ -454,8 +458,7 @@ $("zone-sill").addEventListener("click", () => setSpot("sill"));
 $("zone-floor").addEventListener("click", () => setSpot("floor"));
 $("zone-box").addEventListener("click", () => setSpot(spot === "box" ? "floor" : "box"));
 window.addEventListener("resize", () => {
-  const SW = $("stage").clientWidth;
-  state.ballX = Math.min(state.ballX, Math.max(40, SW - 90));
+  clampBall();
   applyBall();
   $("cat-wrap").style.transform = spotTransform(spot);
 });
@@ -599,6 +602,7 @@ document.addEventListener("keydown", (e) => {
 
 /* ========== 启动 ========== */
 const isReturning = load();
+clampBall();
 const hadOffline = settleOffline();
 render();
 $("cat-wrap").style.transform = spotTransform("floor");
