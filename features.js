@@ -1,0 +1,300 @@
+"use strict";
+
+/* ========== 空间位置：窗台 / 地板 / 纸箱 ========== */
+const SPOT_SCALE = { floor: 1, sill: 0.45, box: 0.5 };
+function spotTransform(next) {
+  const wrap = $("cat-wrap");
+  const H = wrap.offsetHeight;
+  const cx = wrap.offsetLeft + wrap.offsetWidth / 2;
+  const bottom = wrap.offsetTop + H;
+  if (next === "floor") {
+    if (!state.toys.includes("yarn")) return "translate(0px, 0px) scale(1)";
+    const b = $("ball");
+    const SW = $("stage").clientWidth;
+    const half = wrap.offsetWidth / 2;
+    let dx = state.ballX + b.offsetWidth / 2 - cx;
+    const minDx = half * 0.8 - cx;
+    const maxDx = SW - half * 0.8 - cx;
+    if (dx < minDx) dx = minDx;
+    if (dx > maxDx) dx = maxDx;
+    return `translate(${dx}px, 0px) scale(1)`;
+  }
+  const target = $(next === "sill" ? "zone-sill" : "zone-box");
+  const s = SPOT_SCALE[next];
+  const tCx = target.offsetLeft + target.offsetWidth / 2;
+  const tBottom = target.offsetTop + target.offsetHeight;
+  const scaledHalf = (H * (1 - s)) / 2;
+  const sink = next === "box" ? -18 : 4;
+  let dy = tBottom + sink - (bottom - scaledHalf);
+  const minDy = 6 - (wrap.offsetTop + scaledHalf);
+  if (dy < minDy) dy = minDy;
+  return `translate(${tCx - cx}px, ${dy}px) scale(${s})`;
+}
+const SPOT_LINES = {
+  sill: ["{name}跳上窗台，看外面的小鸟。", "{name}趴在窗台上，尾巴一晃一晃。"],
+  box: ["{name}钻进纸箱，只露出一颗脑袋。", "纸箱是{name}的王座。"],
+  floor: ["{name}跳回地板。", "{name}伸了个懒腰，回到老位置。"]
+};
+let spot = "floor";
+let landTimer = null;
+function setSpot(next, quiet) {
+  if (playMode) return;
+  if (next === spot) return;
+  if (next === "box" && !state.toys.includes("box")) {
+    say("还没有纸箱呢，去玩具小铺逛逛？");
+    return;
+  }
+  spot = next;
+  const cat = $("cat");
+  cat.classList.remove("landing");
+  clearTimeout(landTimer);
+  clearTimeout(chaseTimer);
+  stopZoomies();
+  $("zone-box").classList.toggle("front", next === "box");
+  $("stage").dataset.spot = next;
+  $("cat-wrap").style.transform = spotTransform(next);
+  landTimer = setTimeout(() => {
+    cat.classList.add("landing");
+    landTimer = setTimeout(() => cat.classList.remove("landing"), 500);
+  }, 650);
+  floatEmoji(next === "sill" ? "🐦" : next === "box" ? "📦" : "🐾");
+  if (!quiet) say(fillLine(pick(SPOT_LINES[next]), 0));
+}
+$("zone-sill").addEventListener("click", () => setSpot("sill"));
+$("zone-floor").addEventListener("click", () => setSpot("floor"));
+$("zone-box").addEventListener("click", () => setSpot(spot === "box" ? "floor" : "box"));
+window.addEventListener("resize", () => {
+  clampBall();
+  applyBall();
+  if (playMode) {
+    featherTo(Math.min(featherX, $("stage").clientWidth - 26), featherY);
+    chaseStep();
+    return;
+  }
+  $("cat-wrap").style.transform = spotTransform(spot);
+});
+
+/* ========== 玩具小铺 ========== */
+const TOYS = [
+  { id: "yarn", emoji: "🧶", name: "毛线球", cost: 30 },
+  { id: "bear", emoji: "🧸", name: "玩偶小熊", cost: 60 },
+  { id: "box", emoji: "📦", name: "神秘纸箱", cost: 100 }
+];
+function renderToys() {
+  const holder = $("toy-line");
+  holder.textContent = "";
+  for (const id of state.toys) {
+    const toy = TOYS.find((t) => t.id === id);
+    if (!toy || toy.id === "box" || toy.id === "yarn") continue;
+    const s = document.createElement("span");
+    s.className = "toy-prop";
+    s.textContent = toy.emoji;
+    holder.appendChild(s);
+  }
+  $("zone-box").hidden = !state.toys.includes("box");
+  $("ball").hidden = !state.toys.includes("yarn");
+  applyBall();
+}
+function renderShop() {
+  const shop = $("shop");
+  shop.textContent = "";
+  for (const toy of TOYS) {
+    const owned = state.toys.includes(toy.id);
+    const btn = document.createElement("button");
+    btn.className = "shop-item" + (owned ? " owned" : "");
+    const emoji = document.createElement("span");
+    emoji.className = "toy-emoji";
+    emoji.textContent = toy.emoji;
+    const name = document.createElement("span");
+    name.textContent = toy.name;
+    const cost = document.createElement("small");
+    cost.textContent = owned ? "已拥有" : `🐟 ${toy.cost}`;
+    btn.append(emoji, name, cost);
+    btn.disabled = owned || state.fish < toy.cost;
+    btn.addEventListener("click", () => buyToy(toy));
+    shop.appendChild(btn);
+  }
+  renderToys();
+}
+function buyToy(toy) {
+  if (state.toys.includes(toy.id) || state.fish < toy.cost) return;
+  state.fish -= toy.cost;
+  state.toys.push(toy.id);
+  state.mood = clamp(state.mood + 20);
+  state.love += 3;
+  setCatState("happy", 2200);
+  floatEmoji(toy.emoji);
+  logDiary(`购入玩具「${toy.name}」`);
+  say(`${toy.name}到货！${state.name}兴奋地扑了上去。`);
+  if (toy.id === "box") setTimeout(() => setSpot("box", true), 400);
+  if (toy.id === "yarn") setTimeout(() => { rollBall(); chaseBall(); }, 400);
+  renderShop(); render(); save();
+}
+
+/* ========== 毛色工坊 ========== */
+const COATS = [
+  { id: "orange", name: "橘猫", cost: 0, swatch: "#f6a44b" },
+  { id: "black", name: "黑猫", cost: 120, swatch: "#4a4458" },
+  { id: "white", name: "白猫", cost: 120, swatch: "#f4f1ec" },
+  { id: "blue", name: "蓝猫", cost: 160, swatch: "#8fa3bf" },
+  { id: "calico", name: "三花", cost: 200, swatch: "linear-gradient(135deg, #f6a44b 50%, #fff 50%)" }
+];
+function renderCoats() {
+  const box = $("coats");
+  box.textContent = "";
+  for (const c of COATS) {
+    const owned = state.coats.includes(c.id);
+    const btn = document.createElement("button");
+    btn.className = "coat-item" + (state.coat === c.id ? " on" : "");
+    const dot = document.createElement("span");
+    dot.className = "swatch";
+    dot.style.background = c.swatch;
+    const name = document.createElement("span");
+    name.textContent = c.name;
+    const cost = document.createElement("small");
+    cost.textContent = state.coat === c.id ? "穿着中" : owned ? "已拥有" : `🐟 ${c.cost}`;
+    btn.append(dot, name, cost);
+    btn.disabled = state.coat === c.id || (!owned && state.fish < c.cost);
+    btn.addEventListener("click", () => pickCoat(c));
+    box.appendChild(btn);
+  }
+}
+function pickCoat(c) {
+  const owned = state.coats.includes(c.id);
+  if (!owned) {
+    if (state.fish < c.cost) return;
+    state.fish -= c.cost;
+    state.coats.push(c.id);
+    playSound("chime");
+    floatEmoji("🎨");
+    say(`新毛色「${c.name}」到手！`);
+  } else {
+    playSound("meow");
+    say(`换上「${c.name}」皮肤。`);
+  }
+  state.coat = c.id;
+  $("cat").dataset.coat = c.id;
+  if (!owned) logDiary(`购入毛色「${c.name}」`);
+  setCatState("happy", 1200);
+  renderCoats();
+  render(); save();
+}
+
+/* ========== 成就图鉴 ========== */
+const ACHS = [
+  { id: "meet", name: "初次见面", desc: "和猫见面" },
+  { id: "pet50", name: "摸头狂魔", desc: "摸头 50 次" },
+  { id: "feed20", name: "合格铲屎官", desc: "喂食 20 次" },
+  { id: "longaway", name: "不离不弃", desc: "离开一整夜后回来" },
+  { id: "nightowl", name: "夜猫子", desc: "凌晨还在陪它" },
+  { id: "hug10", name: "抱抱狂魔", desc: "抱抱 10 次" },
+  { id: "konami", name: "彩蛋猎人", desc: "发现神秘代码" },
+  { id: "maxlove", name: "形影不离", desc: "达到 Lv.5" }
+];
+function renderAch() {
+  const list = $("ach-list");
+  list.textContent = "";
+  for (const a of ACHS) {
+    const got = state.ach.includes(a.id);
+    const li = document.createElement("li");
+    if (got) li.className = "got";
+    li.innerHTML = `<span>${got ? "🔓" : "🔒"}</span><b>${a.name}</b><em>${a.desc}</em>`;
+    list.appendChild(li);
+  }
+}
+function checkAch() {
+  const done = {
+    meet: true,
+    pet50: state.stats.pet >= 50,
+    feed20: state.stats.feed >= 20,
+    longaway: state.flags.longaway === true,
+    nightowl: state.flags.nightowl === true,
+    hug10: state.stats.hug >= 10,
+    konami: state.flags.konami === true,
+    maxlove: levelName() === "Lv.5 形影不离"
+  };
+  let changed = false;
+  for (const a of ACHS) {
+    if (done[a.id] && !state.ach.includes(a.id)) {
+      state.ach.push(a.id);
+      if (a.id !== "meet") logDiary(`解锁成就「${a.name}」`);
+      toast(`🏅 成就解锁：${a.name}`);
+      floatEmoji("🏅");
+      changed = true;
+    }
+  }
+  if (changed) save();
+  renderAch();
+}
+
+function toast(text) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+/* ========== 猫咪命名 ========== */
+function renderName() {
+  $("cat-name").textContent = `🐱 ${state.name} ✏️`;
+}
+$("cat-name").addEventListener("click", () => {
+  const name = prompt("给猫起个名字：", state.name);
+  if (name && name.trim()) {
+    state.name = name.trim().slice(0, 8);
+    renderName();
+    logDiary(`改名为「${state.name}」`);
+    say(`以后就叫「${state.name}」啦！`);
+    save();
+  }
+});
+
+/* ========== 陪伴日记 ========== */
+function fmtStay() {
+  const m = Math.floor(state.staySec / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${m} 分钟`;
+}
+function logDiary(text) {
+  state.diary.unshift({ t: Date.now(), text });
+  state.diary = state.diary.slice(0, 30);
+  renderDiary();
+}
+function renderDiary() {
+  const list = $("diary");
+  list.textContent = "";
+  for (const e of state.diary.slice(0, 8)) {
+    const li = document.createElement("li");
+    const d = new Date(e.t);
+    const time = document.createElement("time");
+    time.textContent = `${d.getMonth() + 1}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const span = document.createElement("span");
+    span.textContent = e.text;
+    li.append(time, span);
+    list.appendChild(li);
+  }
+  $("stay-total").textContent = fmtStay();
+  $("join-days").textContent = Math.floor((Date.now() - state.joinAt) / 86400000) + 1;
+  $("stat-pet").textContent = state.stats.pet;
+  $("stat-feed").textContent = state.stats.feed;
+  $("stat-play").textContent = state.stats.play;
+}
+
+/* ========== 老板键 ========== */
+const BOSS_TITLE = "Q4工作周报（第 48 周）- WPS 文字";
+let bossOn = false;
+function applyTitle() {
+  if (bossOn) document.title = BOSS_TITLE;
+  else if (document.hidden) document.title = "喵…（在等你）";
+  else document.title = TITLE;
+}
+function toggleBoss() {
+  bossOn = !bossOn;
+  $("boss").hidden = !bossOn;
+  setMasterMuted(bossOn || state.muted);
+  applyTitle();
+}
+document.addEventListener("keydown", (e) => {
+  // 依赖注册顺序：Konami 监听器先于本监听器，konamiIdx 读到的是更新后的值
+  if (e.key === "Escape" || (e.key.toLowerCase() === "b" && konamiIdx < 8)) toggleBoss();
+});
