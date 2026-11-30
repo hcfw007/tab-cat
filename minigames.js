@@ -13,22 +13,34 @@ scheduleBlink();
 
 let gazeDX = 0;
 let gazeDY = 0;
+let pendingGaze = null;
+const gazeCat = $("cat");
+const gazeHead = $("cat-look");
+const gazePupils = gazeCat.querySelectorAll(".pupil");
 function renderPupils() {
   const night = $("stage").dataset.phase === "night";
   const t = `translate(${gazeDX * 5}px, ${gazeDY * 4}px) scaleX(${night ? 0.45 : 1})`;
-  for (const p of document.querySelectorAll(".pupil")) p.style.transform = t;
-  $("cat-look").style.setProperty("--gaze-rot", `${gazeDX * 4}deg`);
+  for (const pupil of gazePupils) pupil.style.transform = t;
+  gazeHead.style.setProperty("--gaze-rot", `${gazeDX * 4}deg`);
 }
-function updateGaze(e) {
-  const rect = $("cat").getBoundingClientRect();
+function updateGaze() {
+  const { clientX, clientY } = pendingGaze;
+  pendingGaze = null;
+  const rect = gazeCat.getBoundingClientRect();
   if (!rect.width) return;
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height * 0.42;
-  gazeDX = Math.max(-1, Math.min(1, (e.clientX - cx) / 260));
-  gazeDY = Math.max(-1, Math.min(1, (e.clientY - cy) / 220));
+  const dx = Math.max(-1, Math.min(1, (clientX - cx) / 260));
+  const dy = Math.max(-1, Math.min(1, (clientY - cy) / 220));
+  if (dx === gazeDX && dy === gazeDY) return;
+  gazeDX = dx;
+  gazeDY = dy;
   renderPupils();
 }
-document.addEventListener("mousemove", updateGaze);
+document.addEventListener("mousemove", (event) => {
+  if (!pendingGaze) requestAnimationFrame(updateGaze);
+  pendingGaze = event;
+});
 
 /* ========== 随机小动作 ========== */
 const IDLE_ACTS = [

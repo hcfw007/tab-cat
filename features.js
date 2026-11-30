@@ -95,26 +95,31 @@ function renderToys() {
   $("ball").hidden = !state.toys.includes("yarn");
   applyBall();
 }
+let shopItems;
+function createShopItem(toy) {
+  const button = document.createElement("button");
+  button.className = "shop-item";
+  const emoji = document.createElement("span");
+  emoji.className = "toy-emoji";
+  emoji.textContent = toy.emoji;
+  const name = document.createElement("span");
+  name.textContent = toy.name;
+  const cost = document.createElement("small");
+  button.append(emoji, name, cost);
+  button.addEventListener("click", () => buyToy(toy));
+  $("shop").appendChild(button);
+  return { toy, button, cost };
+}
 function renderShop() {
-  const shop = $("shop");
-  shop.textContent = "";
-  for (const toy of TOYS) {
+  shopItems ??= TOYS.map(createShopItem);
+  for (const { toy, button, cost } of shopItems) {
     const owned = state.toys.includes(toy.id);
-    const btn = document.createElement("button");
-    btn.className = "shop-item" + (owned ? " owned" : "");
-    const emoji = document.createElement("span");
-    emoji.className = "toy-emoji";
-    emoji.textContent = toy.emoji;
-    const name = document.createElement("span");
-    name.textContent = toy.name;
-    const cost = document.createElement("small");
-    cost.textContent = owned ? "已拥有" : `🐟 ${toy.cost}`;
-    btn.append(emoji, name, cost);
-    btn.disabled = owned || state.fish < toy.cost;
-    btn.addEventListener("click", () => buyToy(toy));
-    shop.appendChild(btn);
+    const label = owned ? "已拥有" : `🐟 ${toy.cost}`;
+    const disabled = owned || state.fish < toy.cost;
+    button.classList.toggle("owned", owned);
+    if (cost.textContent !== label) cost.textContent = label;
+    if (button.disabled !== disabled) button.disabled = disabled;
   }
-  renderToys();
 }
 function buyToy(toy) {
   if (state.toys.includes(toy.id) || state.fish < toy.cost) return;
@@ -128,7 +133,8 @@ function buyToy(toy) {
   say(`${toy.name}到货！${state.name}兴奋地扑了上去。`);
   if (toy.id === "box") setTimeout(() => setSpot("box", true), 400);
   if (toy.id === "yarn") setTimeout(() => { rollBall(); chaseBall(); }, 400);
-  renderShop(); render(); save();
+  renderToys();
+  render(); save();
 }
 
 /* ========== 毛色工坊 ========== */
@@ -139,24 +145,31 @@ const COATS = [
   { id: "blue", name: "蓝猫", cost: 160, swatch: "#8fa3bf" },
   { id: "calico", name: "三花", cost: 200, swatch: "linear-gradient(135deg, #f6a44b 50%, #fff 50%)" }
 ];
+let coatItems;
+function createCoatItem(c) {
+  const button = document.createElement("button");
+  button.className = "coat-item";
+  const dot = document.createElement("span");
+  dot.className = "swatch";
+  dot.style.background = c.swatch;
+  const name = document.createElement("span");
+  name.textContent = c.name;
+  const cost = document.createElement("small");
+  button.append(dot, name, cost);
+  button.addEventListener("click", () => pickCoat(c));
+  $("coats").appendChild(button);
+  return { coat: c, button, cost };
+}
 function renderCoats() {
-  const box = $("coats");
-  box.textContent = "";
-  for (const c of COATS) {
+  coatItems ??= COATS.map(createCoatItem);
+  for (const { coat: c, button, cost } of coatItems) {
     const owned = state.coats.includes(c.id);
-    const btn = document.createElement("button");
-    btn.className = "coat-item" + (state.coat === c.id ? " on" : "");
-    const dot = document.createElement("span");
-    dot.className = "swatch";
-    dot.style.background = c.swatch;
-    const name = document.createElement("span");
-    name.textContent = c.name;
-    const cost = document.createElement("small");
-    cost.textContent = state.coat === c.id ? "穿着中" : owned ? "已拥有" : `🐟 ${c.cost}`;
-    btn.append(dot, name, cost);
-    btn.disabled = state.coat === c.id || (!owned && state.fish < c.cost);
-    btn.addEventListener("click", () => pickCoat(c));
-    box.appendChild(btn);
+    const selected = state.coat === c.id;
+    const label = selected ? "穿着中" : owned ? "已拥有" : `🐟 ${c.cost}`;
+    const disabled = selected || (!owned && state.fish < c.cost);
+    button.classList.toggle("on", selected);
+    if (cost.textContent !== label) cost.textContent = label;
+    if (button.disabled !== disabled) button.disabled = disabled;
   }
 }
 function pickCoat(c) {
@@ -176,7 +189,6 @@ function pickCoat(c) {
   $("cat").dataset.coat = c.id;
   if (!owned) logDiary(`购入毛色「${c.name}」`);
   setCatState("happy", 1200);
-  renderCoats();
   render(); save();
 }
 
@@ -230,7 +242,7 @@ function checkAch() {
     }
   }
   if (changed) save();
-  renderAch();
+  if (changed || !$("ach-list").firstElementChild) renderAch();
 }
 
 function toast(text) {
@@ -262,11 +274,12 @@ function fmtStay() {
   return m >= 60 ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${m} 分钟`;
 }
 function logDiary(text) {
-  state.diary.unshift({ t: Date.now(), text });
-  state.diary = state.diary.slice(0, 30);
-  renderDiary();
+  state.diary = [{ t: Date.now(), text }, ...state.diary.slice(0, 29)];
+  renderDiaryEntries();
 }
-function renderDiary() {
+let renderedDiary;
+function renderDiaryEntries() {
+  if (renderedDiary === state.diary) return;
   const list = $("diary");
   list.textContent = "";
   for (const e of state.diary.slice(0, 8)) {
@@ -279,6 +292,10 @@ function renderDiary() {
     li.append(time, span);
     list.appendChild(li);
   }
+  renderedDiary = state.diary;
+}
+function renderDiary() {
+  renderDiaryEntries();
   $("stay-total").textContent = fmtStay();
   $("join-days").textContent = Math.floor((Date.now() - state.joinAt) / 86400000) + 1;
   $("stat-pet").textContent = state.stats.pet;

@@ -141,9 +141,9 @@ function render() {
   $("val-mood").textContent = Math.round(state.mood);
   $("fish").textContent = Math.floor(state.fish);
   $("love").textContent = Math.round(state.love);
-  $("level").textContent = levelName();
-  $("btn-feed").disabled = state.fish < 5;
   const lv = levelName();
+  $("level").textContent = lv;
+  $("btn-feed").disabled = state.fish < 5;
   if (lastLevel && lv !== lastLevel) celebrate(lv);
   lastLevel = lv;
   renderName();

@@ -5,6 +5,7 @@ const isReturning = load();
 clampBall();
 if (!isReturning) logDiary(`初次见面，它叫「${state.name}」`);
 const hadOffline = settleOffline();
+renderToys();
 render();
 renderMute();
 $("cat").dataset.coat = state.coat;
